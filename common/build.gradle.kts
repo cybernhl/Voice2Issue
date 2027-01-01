@@ -53,7 +53,6 @@ kotlin {
             api(libs.jetbrains.androidx.lifecycle.viewmodel)
         }
         androidMain.dependencies {
-            implementation(libs.androidx.core.ktx)
             implementation(libs.kotlinx.coroutines.android)
         }
         commonTest.dependencies {
