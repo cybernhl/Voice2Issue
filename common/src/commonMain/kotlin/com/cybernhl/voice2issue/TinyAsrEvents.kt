@@ -39,8 +39,13 @@ class TinyAsrEventAccumulator {
                     partial = ""
                 }
                 "partial" -> {
-                    partial = wordsText(event["open"] as? JsonArray) +
-                        wordsText(event["tail"] as? JsonArray)
+                    val open = wordsText(event["open"] as? JsonArray)
+                    val tail = wordsText(event["tail"] as? JsonArray)
+                    partial = if (open.isNotEmpty() && tail.isNotEmpty() && needsSpace(open.last(), tail)) {
+                        "$open $tail"
+                    } else {
+                        open + tail
+                    }
                 }
                 "replace" -> {
                     committed = StringBuilder(wordsText(event["words"] as? JsonArray))
