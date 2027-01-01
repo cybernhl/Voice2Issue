@@ -20,7 +20,7 @@
       androidApp 只剩入口與權限。desktop JVM 版 TinyASR 併入 M5。
 - [x] **M5 Desktop 真聽寫（編譯驗證）**：`:common` jvmMain 真 TinyASR 引擎（javax.sound 收音、模型下載進度、
       SHA256 sidecar）、檔案版 token/佇列（~/.voice2issue，AES-GCM 非 OS keychain）；CI desktop-linux 建 JNI .so＋編譯。
-      Windows .dll CI 嘗試中（continue-on-error）；實機聽寫尚未驗證。
+      Windows .dll CI 已建置成功（MSVC）；實機聽寫（Linux/Windows）尚未驗證。
 - [~] **M6 iOS**：ASR 先 stub（明確 Error，不假裝可用）；CI macos compileKotlinIosArm64 驗證共用程式可編。
       iOS 入口與真 ASR（TinyASR staticlib 或 Speech framework）未做，iOS 尚不可用。
 - [~] **M7 發佈**：版本 0.2.0；模型下載 SHA256 sidecar 校驗（models.json 無 hash，TOFU：下載時記錄、之後比對）。
