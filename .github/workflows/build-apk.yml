@@ -68,6 +68,7 @@ jobs:
             apk.sha256
             tinyasr-commit.txt
 
+
   desktop-linux:
     runs-on: ubuntu-latest
     steps:
@@ -133,52 +134,6 @@ jobs:
           Copy-Item $env:TEMP/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
           cl /nologo /O2 /EHsc /std:c++17 /LD "/I$env:JAVA_HOME/include" "/I$env:JAVA_HOME/include/win32" common/src/androidMain/cpp/tinyasr_jni.cpp "$env:TEMP/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib" /Fe:native/tinyasr_jni.dll /link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib
           Get-ChildItem native
-      - name: Gradle 9.4.1
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.4.1'
-      - name: Compile desktop + common tests
-        run: |
-          set -o pipefail
-          gradle :common:jvmTest :desktopApp:compileKotlin --stacktrace 2>&1 | tee gradle-desktop.log || {
-            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-desktop.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
-            exit 1
-          }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Voice2Issue-desktop-linux-native
-          path: |
-            native/libtinyasr_jni.so
-            tinyasr-commit.txt
-
-  desktop-windows:
-    runs-on: windows-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Rust MSVC target
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-      - name: MSVC dev environment
-        uses: ilammy/msvc-dev-cmd@v1
-      - name: Build TinyASR staticlib (windows msvc) + JNI .dll
-        shell: bash
-        run: |
-          git clone --depth 1 https://github.com/dkaraush/tinyasr /tmp/tinyasr
-          cargo build --release --features c-api --target x86_64-pc-windows-msvc --manifest-path /tmp/tinyasr/Cargo.toml
-          mkdir -p native common/src/androidMain/cpp/include
-          cp /tmp/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
-          cl //nologo //O2 //EHsc //std:c++17 //LD ^
-            //I"$JAVA_HOME/include" //I"$JAVA_HOME/include/win32" ^
-            common/src/androidMain/cpp/tinyasr_jni.cpp ^
-            /tmp/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib ^
-            //Fe:native/tinyasr_jni.dll //link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib
-          ls -la native/
       - name: Gradle 9.4.1
         uses: gradle/actions/setup-gradle@v4
         with:
