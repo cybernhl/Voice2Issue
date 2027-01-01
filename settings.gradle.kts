@@ -106,8 +106,8 @@ apply(from = "gradle/include_utils.gradle.kts")
 val includeExternalProject = extra["includeExternalProject"] as (String, String) -> Unit
 
 rootProject.name = "Voice2Issue"
-//include(":common")//prpare for logic
-include(":shared")//UI
+include(":common")//Logic: task parsing, GitHub API, queue, ASR interface, ViewModel (no Compose)
+include(":shared")//UI only (Compose), depends on :common
 include(":androidApp")
 project(":androidApp").projectDir = File("./app/androidApp")
 include(":desktopApp")

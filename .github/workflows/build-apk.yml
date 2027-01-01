@@ -34,9 +34,9 @@ jobs:
           cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a app/androidApp/src/main/cpp/prebuilt/arm64-v8a/
           cp /tmp/tinyasr/include/tinyasr.h app/androidApp/src/main/cpp/include/
       - name: Unit tests (shared, JVM)
-        run: ./gradlew :shared:jvmTest --stacktrace
+        run: bash ./gradlew :common:jvmTest --stacktrace
       - name: Assemble debug APK
-        run: ./gradlew :androidApp:assembleDebug --stacktrace
+        run: bash ./gradlew :androidApp:assembleDebug --stacktrace
       - name: Verify native lib + checksum
         run: |
           APK=$(find app/androidApp/build/outputs/apk -name '*.apk' | head -1)
