@@ -8,13 +8,16 @@ A cross-platform voice-to-text application that converts speech into text and se
 `cybernhl/event-doorbell` 開一個明文 GitHub issue 派任務 → 各 Muse 自己接任務。
 目的是不用打字就能派任務。
 
-## 現況（2027-01-01）
+## 現況（2027-01-02，版本 0.2.0）
 
 - [x] 規格：`docs/SPEC.md`
 - [x] Python POC：`poc/voice_task_poc.py`（逐字稿校正、原始版保留、
       client UUID 防重複、mock 建 issue、四種語音指令意圖判讀；7 項測試）
-- [x] Android App 骨架：JetBrains Compose Multiplatform（`shared` commonMain UI＋邏輯，
-      未來可擴通用版；`androidApp` 入口），minSdk 24 / compileSdk 36
+- [x] 模組化：`:common` 邏輯（無 Compose，含 ASR 介面/ViewModel/測試）、`:shared` Compose UI、
+      `:androidApp` 入口、`:desktopApp` 入口；里程碑見 `docs/MILESTONES.md`
+- [x] UI 一個螢幕：模型下載進度在上方、逐字稿中間、大按鈕下方拇指區、意圖/指派/設定用 dialog
+- [x] Desktop 真 TinyASR 引擎（`:common` jvmMain，javax.sound 收音；CI Linux 編譯驗證，實機未驗）
+- [~] iOS：ASR stub＋CI 編譯驗證，尚不可用
 - [x] GitHub Actions 建置 APK：`.github/workflows/build-apk.yml`
       （Gradle 9.4.1 / AGP 9.2.1 / Kotlin 2.4.20 / Compose Multiplatform 1.11.1，JDK 17）
 - [x] TinyASR 聽寫接上：JNI bridge（`common/src/androidMain/cpp`）＋ AudioRecord 16kHz 串流、
@@ -36,9 +39,10 @@ A cross-platform voice-to-text application that converts speech into text and se
 ## 認證
 
 - 開發 push：SSH deploy key（Muse 333e931）。
-- App 開 issue：GitHub token 由 repo 擁有人在 App 內填入一次，
-  以 Android Keystore 加密存手機本機，不寫進 APK 或本 repo。
-  SSH key 不能開 issue，兩者分開。
+- App 開 issue：GitHub token 由 repo 擁有人在 App 內填入一次，不寫進 APK 或本 repo。
+  Android 以 Keystore AES-GCM 加密；Desktop 存 ~/.voice2issue（AES-GCM＋金鑰檔 0600，
+  非 OS keychain，只能防明文外流）。SSH key 不能開 issue，兩者分開。
+- 模型完整性：models.json 無 hash 欄位，下載後記錄 SHA256 sidecar、之後載入比對（TOFU）。
 
 ## POC 執行
 

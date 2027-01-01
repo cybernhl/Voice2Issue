@@ -7,7 +7,7 @@
 | `:common` | 邏輯：任務解析/誤辨校正、意圖、GitHub API、離線佇列、token 儲存介面、ASR 引擎介面與狀態（含下載進度）、AppViewModel。**無 Compose** | KMP：Android / JVM / iOS |
 | `:shared` | UI：Compose 畫面（一個螢幕、dialog 選意圖/指派/設定），只依賴 `:common` | Compose Multiplatform |
 | `:androidApp` | Android 入口 + 權限（平台實作在 `:common` androidMain：TinyASR JNI、AudioRecord、Keystore、持久佇列） | Android |
-| `:desktopApp` | Desktop 入口（目前模擬 ASR） | JVM |
+| `:desktopApp` | Desktop 入口（真引擎在 `:common` jvmMain） | JVM |
 
 ## 里程碑
 
@@ -18,9 +18,13 @@
 - [x] **M3 Logic 抽出 `:common`**：邏輯與 ASR 介面離開 UI 模組，測試跟著邏輯走（`:common:jvmTest`）。
 - [x] **M4 ASR 平台實作歸位**：TinyASR 引擎、JNI/CMake、Keystore token、持久佇列移到 `:common` androidMain，
       androidApp 只剩入口與權限。desktop JVM 版 TinyASR 併入 M5。
-- [ ] **M5 Desktop 可用**：desktopApp 真聽寫 + 真送出，與 Android 共用同一套 UI/Logic。
-- [ ] **M6 iOS**：iOS 入口 + ASR actual（TinyASR iOS staticlib 或 Speech framework），驗證共用 UI。
-- [ ] **M7 發佈**：簽名、版本、模型下載校驗（SHA256）、錯誤回報。
+- [x] **M5 Desktop 真聽寫（編譯驗證）**：`:common` jvmMain 真 TinyASR 引擎（javax.sound 收音、模型下載進度、
+      SHA256 sidecar）、檔案版 token/佇列（~/.voice2issue，AES-GCM 非 OS keychain）；CI desktop-linux 建 JNI .so＋編譯。
+      Windows .dll CI 嘗試中（continue-on-error）；實機聽寫尚未驗證。
+- [~] **M6 iOS**：ASR 先 stub（明確 Error，不假裝可用）；CI macos compileKotlinIosArm64 驗證共用程式可編。
+      iOS 入口與真 ASR（TinyASR staticlib 或 Speech framework）未做，iOS 尚不可用。
+- [~] **M7 發佈**：版本 0.2.0；模型下載 SHA256 sidecar 校驗（models.json 無 hash，TOFU：下載時記錄、之後比對）。
+      正式簽名 keystore 需 repo 擁有人本人產生/保管，未做；錯誤回報未做。
 
 ## 決策紀錄
 

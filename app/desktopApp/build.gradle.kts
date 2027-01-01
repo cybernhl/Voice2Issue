@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "com.cybernhl.voice2issue"
-version = "0.1.0"
+version = "0.2.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -36,7 +36,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Voice2Issue"
-            packageVersion = "0.1.0"
+            packageVersion = "0.2.0"
         }
     }
 }
