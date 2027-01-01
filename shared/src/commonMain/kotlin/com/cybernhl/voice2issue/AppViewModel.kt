@@ -57,12 +57,14 @@ class AppViewModel(
                         is AsrState.Listening -> current.copy(
                             transcript = asrState.partialText,
                             rawTranscript = asrState.partialText,
-                            asrState = asrState
+                            asrState = asrState,
+                            statusMessage = "正在聽寫，講完按「停止聽寫」。"
                         )
                         is AsrState.Finished -> current.copy(
                             transcript = asrState.finalText,
                             rawTranscript = asrState.finalText,
-                            asrState = asrState
+                            asrState = asrState,
+                            statusMessage = "聽寫完成，確認預覽後按「送出」。"
                         )
                         is AsrState.Loading -> current.copy(
                             asrState = asrState,

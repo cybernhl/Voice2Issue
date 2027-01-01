@@ -5,32 +5,29 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-import androidx.activity.enableEdgeToEdge
-
 class MainActivity : ComponentActivity() {
 
+    private var appViewModel: AppViewModel? = null
+
+    // 權限核准後直接開始聽寫，使用者不用再按第二次
     private val requestMicPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* 結果由引擎狀態反映 */ }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) appViewModel?.toggleListening()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        // 第一次啟動就先要麥克風權限，講話按鈕才不會按了沒反應
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
-        }
-
         setContent {
-            val appViewModel: AppViewModel = viewModel(factory = object : ViewModelProvider.Factory {
+            val vm: AppViewModel = viewModel(factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     return AppViewModel(
@@ -40,7 +37,16 @@ class MainActivity : ComponentActivity() {
                     ) as T
                 }
             })
-            App(appViewModel)
+            appViewModel = vm
+            App(vm, onToggleListening = {
+                val listening = vm.uiState.value.asrState is AsrState.Listening
+                val granted = ContextCompat.checkSelfPermission(
+                    this, Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                // 麥克風權限按聽寫時才要，啟動不跳；停止聽寫不需要權限
+                if (listening || granted) vm.toggleListening()
+                else requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+            })
         }
     }
 }
