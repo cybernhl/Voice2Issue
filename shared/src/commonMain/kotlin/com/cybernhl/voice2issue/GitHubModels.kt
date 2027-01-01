@@ -32,6 +32,13 @@ data class GitHubCommentResponse(
     val body: String? = null
 )
 
+/** muse-signin-book 的 muses/ 目錄項目（contents API）。 */
+@Serializable
+data class GitHubContentItem(
+    val name: String,
+    val type: String = "file"
+)
+
 @Serializable
 data class GitHubSearchResponse(
     @SerialName("total_count") val totalCount: Int = 0,

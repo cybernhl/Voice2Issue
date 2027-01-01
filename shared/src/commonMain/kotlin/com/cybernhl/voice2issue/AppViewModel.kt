@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** 名冊還沒抓到 / 離線時的保底清單；正常情況以 muse-signin-book 為準。 */
+val FALLBACK_MUSE_IDS = listOf("333e931", "954d02e", "23b536b", "24e1240", "770463f")
+
 data class UiState(
     val transcript: String = "",
     val rawTranscript: String = "",
@@ -20,7 +23,9 @@ data class UiState(
     val statusMessage: String = "請點擊「講話派任務」或貼上逐字稿，確認預覽後送出。",
     val isSending: Boolean = false,
     val asrState: AsrState = AsrState.Idle,
-    val queuedTasks: List<QueuedTask> = emptyList()
+    val queuedTasks: List<QueuedTask> = emptyList(),
+    val museIds: List<String> = FALLBACK_MUSE_IDS,
+    val isLoadingMuseIds: Boolean = false
 )
 
 class AppViewModel(
@@ -34,14 +39,17 @@ class AppViewModel(
         UiState(
             token = tokenStorage.getToken(),
             repo = tokenStorage.getRepo(),
+            selectedAssignee = tokenStorage.getSelectedAssignee() ?: DEFAULT_ASSIGNEE,
             lastCreatedIssueNumber = tokenStorage.getLastIssueNumber(),
             lastCreatedIssueUrl = tokenStorage.getLastIssueUrl(),
-            queuedTasks = queueManager.getPendingTasks()
+            queuedTasks = queueManager.getPendingTasks(),
+            museIds = tokenStorage.getCachedMuseIds().ifEmpty { FALLBACK_MUSE_IDS }
         )
     )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
+        refreshMuseIds()
         viewModelScope.launch {
             asrEngine.state.collect { asrState ->
                 _uiState.update { current ->
@@ -80,7 +88,38 @@ class AppViewModel(
     }
 
     fun onAssigneeSelect(assignee: String) {
+        tokenStorage.saveSelectedAssignee(assignee)
         _uiState.update { it.copy(selectedAssignee = assignee) }
+    }
+
+    /** 從 muse-signin-book 更新指派 ID 清單；失敗保留快取/保底清單，不擋派任務。 */
+    fun refreshMuseIds() {
+        if (_uiState.value.isLoadingMuseIds) return
+        _uiState.update { it.copy(isLoadingMuseIds = true) }
+        viewModelScope.launch {
+            gitHubApiClient.fetchMuseIds(_uiState.value.token)
+                .onSuccess { ids ->
+                    if (ids.isNotEmpty()) {
+                        tokenStorage.saveCachedMuseIds(ids)
+                        _uiState.update { current ->
+                            current.copy(
+                                museIds = ids,
+                                isLoadingMuseIds = false,
+                                selectedAssignee = if (current.selectedAssignee in ids) {
+                                    current.selectedAssignee
+                                } else {
+                                    ids.firstOrNull { it == DEFAULT_ASSIGNEE } ?: ids.first()
+                                }
+                            )
+                        }
+                    } else {
+                        _uiState.update { it.copy(isLoadingMuseIds = false) }
+                    }
+                }
+                .onFailure {
+                    _uiState.update { it.copy(isLoadingMuseIds = false) }
+                }
+        }
     }
 
     fun onRepoChange(newRepo: String) {
@@ -98,7 +137,7 @@ class AppViewModel(
             is AsrState.Listening -> asrEngine.stopListening()
             is AsrState.Loading -> Unit // 模型載入中，忽略連點
             else -> {
-                asrEngine.setContextVocab(CONTEXT_VOCAB)
+                asrEngine.setContextVocab(CONTEXT_VOCAB + _uiState.value.museIds)
                 asrEngine.startListening()
             }
         }

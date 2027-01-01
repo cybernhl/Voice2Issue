@@ -13,6 +13,11 @@ interface TokenStorage {
     fun getLastIssueNumber(): Int? = null
     fun getLastIssueUrl(): String? = null
     fun saveLastIssue(number: Int?, url: String?) {}
+    /** muse-signin-book 名冊快取（離線時用上次抓到的清單）。 */
+    fun getCachedMuseIds(): List<String> = emptyList()
+    fun saveCachedMuseIds(ids: List<String>) {}
+    fun getSelectedAssignee(): String? = null
+    fun saveSelectedAssignee(id: String) {}
 }
 
 class InMemoryTokenStorage(
@@ -21,6 +26,8 @@ class InMemoryTokenStorage(
 ) : TokenStorage {
     private var lastIssueNumber: Int? = null
     private var lastIssueUrl: String? = null
+    private var cachedMuseIds: List<String> = emptyList()
+    private var selectedAssignee: String? = null
 
     override fun getToken(): String = token
     override fun saveToken(token: String) {
@@ -38,4 +45,9 @@ class InMemoryTokenStorage(
         lastIssueNumber = number
         lastIssueUrl = url
     }
+
+    override fun getCachedMuseIds(): List<String> = cachedMuseIds
+    override fun saveCachedMuseIds(ids: List<String>) { cachedMuseIds = ids }
+    override fun getSelectedAssignee(): String? = selectedAssignee
+    override fun saveSelectedAssignee(id: String) { selectedAssignee = id }
 }

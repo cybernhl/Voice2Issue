@@ -67,6 +67,20 @@ class AndroidTokenStorage(context: Context) : TokenStorage {
         }.apply()
     }
 
+    override fun getCachedMuseIds(): List<String> =
+        prefs.getString(KEY_MUSE_IDS, null)
+            ?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+
+    override fun saveCachedMuseIds(ids: List<String>) {
+        prefs.edit().putString(KEY_MUSE_IDS, ids.joinToString(",")).apply()
+    }
+
+    override fun getSelectedAssignee(): String? = prefs.getString(KEY_ASSIGNEE, null)
+
+    override fun saveSelectedAssignee(id: String) {
+        prefs.edit().putString(KEY_ASSIGNEE, id).apply()
+    }
+
     private fun secretKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
@@ -92,5 +106,7 @@ class AndroidTokenStorage(context: Context) : TokenStorage {
         const val KEY_REPO = "repo"
         const val KEY_LAST_ISSUE = "last_issue_number"
         const val KEY_LAST_ISSUE_URL = "last_issue_url"
+        const val KEY_MUSE_IDS = "cached_muse_ids"
+        const val KEY_ASSIGNEE = "selected_assignee"
     }
 }
