@@ -33,7 +33,10 @@ class AppViewModel(
     private val _uiState = MutableStateFlow(
         UiState(
             token = tokenStorage.getToken(),
-            repo = tokenStorage.getRepo()
+            repo = tokenStorage.getRepo(),
+            lastCreatedIssueNumber = tokenStorage.getLastIssueNumber(),
+            lastCreatedIssueUrl = tokenStorage.getLastIssueUrl(),
+            queuedTasks = queueManager.getPendingTasks()
         )
     )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -52,6 +55,14 @@ class AppViewModel(
                             transcript = asrState.finalText,
                             rawTranscript = asrState.finalText,
                             asrState = asrState
+                        )
+                        is AsrState.Loading -> current.copy(
+                            asrState = asrState,
+                            statusMessage = asrState.message
+                        )
+                        is AsrState.Error -> current.copy(
+                            asrState = asrState,
+                            statusMessage = "語音辨識錯誤：${asrState.message}"
                         )
                         else -> current.copy(asrState = asrState)
                     }
@@ -85,8 +96,17 @@ class AppViewModel(
     fun toggleListening() {
         when (_uiState.value.asrState) {
             is AsrState.Listening -> asrEngine.stopListening()
-            else -> asrEngine.startListening()
+            is AsrState.Loading -> Unit // 模型載入中，忽略連點
+            else -> {
+                asrEngine.setContextVocab(CONTEXT_VOCAB)
+                asrEngine.startListening()
+            }
         }
+    }
+
+    override fun onCleared() {
+        asrEngine.release()
+        super.onCleared()
     }
 
     fun simulateSampleSpeech(sampleText: String) {
@@ -130,6 +150,7 @@ class AppViewModel(
 
             val existingIssue = searchResult.getOrNull()
             if (existingIssue != null) {
+                tokenStorage.saveLastIssue(existingIssue.number, existingIssue.htmlUrl)
                 _uiState.update {
                     it.copy(
                         isSending = false,
@@ -181,6 +202,7 @@ class AppViewModel(
 
                 result.onSuccess { response ->
                     queueManager.remove(task.clientUuid)
+                    tokenStorage.saveLastIssue(response.number, response.htmlUrl)
                     _uiState.update {
                         it.copy(
                             isSending = false,
@@ -217,11 +239,35 @@ class AppViewModel(
             _uiState.update { it.copy(isSending = true, statusMessage = "正在重試發送離線佇列任務 (${pending.size} 筆)...") }
             var successCount = 0
             for (queued in pending) {
-                val issueRequest = buildIssueRequestPayload(queued.task)
-                val res = gitHubApiClient.createIssue(queued.repo, currentState.token, issueRequest)
-                if (res.isSuccess) {
+                // 重送前先以 client UUID 查既有 issue，避免逾時重送開兩張
+                val existing = gitHubApiClient.searchExistingIssue(
+                    queued.repo, currentState.token, queued.task.clientUuid
+                ).getOrNull()
+                if (existing != null) {
+                    queueManager.remove(queued.task.clientUuid)
+                    tokenStorage.saveLastIssue(existing.number, existing.htmlUrl)
+                    successCount++
+                    continue
+                }
+                val target = queued.targetIssueNumber
+                val ok = if (queued.task.intent == Intent.APPEND_LAST && target != null) {
+                    gitHubApiClient.appendComment(
+                        queued.repo, target, currentState.token,
+                        buildCommentRequestPayload(queued.task)
+                    ).isSuccess
+                } else {
+                    val res = gitHubApiClient.createIssue(
+                        queued.repo, currentState.token,
+                        buildIssueRequestPayload(queued.task)
+                    )
+                    res.onSuccess { tokenStorage.saveLastIssue(it.number, it.htmlUrl) }
+                    res.isSuccess
+                }
+                if (ok) {
                     queueManager.remove(queued.task.clientUuid)
                     successCount++
+                } else {
+                    queueManager.enqueue(queued.task, queued.repo, target, "重試失敗")
                 }
             }
             _uiState.update {

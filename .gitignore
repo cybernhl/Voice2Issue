@@ -137,3 +137,8 @@ target
 .kotlin
 *.podspec
 /common/common.podspec
+# Local reference clones and native prebuilt (rebuilt by tools/build-tinyasr-android.ps1)
+/ref/
+app/androidApp/src/main/cpp/prebuilt/
+*.tzf
+*.tzf.gz

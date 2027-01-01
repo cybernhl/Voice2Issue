@@ -13,22 +13,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Android SDK
+      - name: Android SDK / NDK / CMake
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0'
-      - name: Gradle 9.4.1
-        uses: gradle/actions/setup-gradle@v4
+          packages: 'platforms;android-37 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1'
+      - name: Rust aarch64 target
+        uses: dtolnay/rust-toolchain@stable
         with:
-          gradle-version: '9.4.1'
-      - name: Unit tests (shared, JVM)
-        run: gradle :shared:jvmTest --stacktrace
-      - name: Assemble debug APK
-        run: gradle :androidApp:assembleDebug --stacktrace
-      - name: Checksum
+          targets: aarch64-linux-android
+      - name: Build TinyASR staticlib (latest, record commit)
         run: |
-          APK=$(find androidApp/build/outputs/apk -name '*.apk' | head -1)
+          git clone --depth 1 https://github.com/dkaraush/tinyasr /tmp/tinyasr
+          git -C /tmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
+          TB=$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TB/aarch64-linux-android26-clang
+          export CC_aarch64_linux_android=$TB/aarch64-linux-android26-clang
+          export AR_aarch64_linux_android=$TB/llvm-ar
+          cargo build --release --features c-api --target aarch64-linux-android --manifest-path /tmp/tinyasr/Cargo.toml
+          mkdir -p app/androidApp/src/main/cpp/prebuilt/arm64-v8a app/androidApp/src/main/cpp/include
+          cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a app/androidApp/src/main/cpp/prebuilt/arm64-v8a/
+          cp /tmp/tinyasr/include/tinyasr.h app/androidApp/src/main/cpp/include/
+      - name: Unit tests (shared, JVM)
+        run: ./gradlew :shared:jvmTest --stacktrace
+      - name: Assemble debug APK
+        run: ./gradlew :androidApp:assembleDebug --stacktrace
+      - name: Verify native lib + checksum
+        run: |
+          APK=$(find app/androidApp/build/outputs/apk -name '*.apk' | head -1)
           echo "APK=$APK"
+          unzip -l "$APK" | grep libtinyasr_jni.so
           sha256sum "$APK" | tee apk.sha256
           cp "$APK" Voice2Issue-debug.apk
       - uses: actions/upload-artifact@v4
@@ -37,3 +50,4 @@ jobs:
           path: |
             Voice2Issue-debug.apk
             apk.sha256
+            tinyasr-commit.txt

@@ -18,7 +18,7 @@ data class VoiceTask(
     val intent: Intent,
     val assignees: List<String>,
     val clientUuid: String = generateUuid(),
-    val createdAt: String = "2027-01-01T20:00:00+08:00",
+    val createdAt: String = nowTaipeiIso(),
     val needsReview: Boolean = false,
     val labels: List<String> = emptyList()
 )

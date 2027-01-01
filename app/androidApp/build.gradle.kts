@@ -8,6 +8,14 @@ plugins {
 android {
     namespace = "com.cybernhl.voice2issue"
     compileSdk = 37
+    ndkVersion = "27.2.12479018"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     buildFeatures {
         buildConfig = true
         compose = true
@@ -62,4 +70,7 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.jetbrains.androidx.lifecycle.viewmodel.compose)
 }

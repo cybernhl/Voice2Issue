@@ -10,6 +10,8 @@ import kotlinx.coroutines.launch
 
 sealed class AsrState {
     object Idle : AsrState()
+    /** 模型下載 / 載入中（真 TinyASR 第一次啟動）。 */
+    data class Loading(val message: String) : AsrState()
     data class Listening(val partialText: String) : AsrState()
     data class Finished(val finalText: String) : AsrState()
     data class Error(val message: String) : AsrState()
@@ -21,8 +23,14 @@ interface AsrEngine {
     fun startListening()
     fun stopListening()
     fun simulateSpeech(fullText: String)
+    /** 釋放 native 模型等資源；預設不做事。 */
+    fun release() {}
 }
 
+/**
+ * 模擬引擎：只給 UI 測試 / desktop 用，不收音。
+ * Android 真引擎見 app/androidApp 的 TinyAsrEngine（JNI + AudioRecord）。
+ */
 class SimulatedTinyAsrEngine(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default)
 ) : AsrEngine {
