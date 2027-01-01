@@ -131,11 +131,11 @@ jobs:
           $ErrorActionPreference = 'Continue'
           git clone --depth 1 https://github.com/dkaraush/tinyasr $env:TEMP/tinyasr 2>&1 | Tee-Object win.log
           cargo build --release --features c-api --target x86_64-pc-windows-msvc --manifest-path $env:TEMP/tinyasr/Cargo.toml 2>&1 | Tee-Object -Append win.log
-          if ($LASTEXITCODE -ne 0) { Get-Content win.log -Tail 30 | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          if ($LASTEXITCODE -ne 0) { Get-Content win.log | Select-String -Pattern 'error|LNK|fatal|unresolved|not found|No such' | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
           New-Item -ItemType Directory -Force native, common/src/androidMain/cpp/include | Out-Null
           Copy-Item $env:TEMP/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
           cl /nologo /O2 /EHsc /std:c++17 /LD "/I$env:JAVA_HOME/include" "/I$env:JAVA_HOME/include/win32" common/src/androidMain/cpp/tinyasr_jni.cpp "$env:TEMP/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib" /Fe:native/tinyasr_jni.dll /link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib 2>&1 | Tee-Object -Append win.log
-          if ($LASTEXITCODE -ne 0) { Get-Content win.log -Tail 30 | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          if ($LASTEXITCODE -ne 0) { Get-Content win.log | Select-String -Pattern 'error|LNK|fatal|unresolved|not found|No such' | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
           Get-ChildItem native
       - name: Gradle 9.4.1
         uses: gradle/actions/setup-gradle@v4
