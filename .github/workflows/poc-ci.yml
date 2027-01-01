@@ -1,0 +1,19 @@
+name: poc-ci
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: POC unit tests
+        working-directory: poc
+        run: python3 -m unittest -v
+      - name: POC dry-run demo
+        working-directory: poc
+        run: python3 voice_task_poc.py

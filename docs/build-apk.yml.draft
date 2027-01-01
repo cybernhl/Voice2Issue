@@ -1,0 +1,61 @@
+# 草案：放進 repo 的 .github/workflows/build-apk.yml 後才生效
+# TinyASR 用最新版（使用者指定），建置記錄實際 SHA
+# 前提：原始碼在 repo 根目錄（project/ 為 Gradle 專案，或調整 working-directory）
+name: build-apk
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK / NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+
+      - name: Rust aarch64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Build TinyASR staticlib (latest, Apache-2.0)
+        run: |
+          git clone https://github.com/dkaraush/tinyasr /tmp/tinyasr
+          cd /tmp/tinyasr
+          git rev-parse HEAD | tee $GITHUB_WORKSPACE/tinyasr-commit.txt
+          TB=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TB/aarch64-linux-android26-clang \
+          CC_aarch64_linux_android=$TB/aarch64-linux-android26-clang \
+          AR_aarch64_linux_android=$TB/llvm-ar \
+          cargo build --release --features c-api --target aarch64-linux-android
+          mkdir -p $GITHUB_WORKSPACE/project/app/src/main/cpp/prebuilt
+          cp target/aarch64-linux-android/release/libtinyasr.a \
+             $GITHUB_WORKSPACE/project/app/src/main/cpp/prebuilt/
+
+      - name: Unit tests + assembleDebug
+        working-directory: project
+        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+
+      - name: Verify native lib present + checksum
+        run: |
+          APK=$(find project/app/build/outputs/apk -name '*.apk' | head -1)
+          unzip -l "$APK" | grep libtinyasr_jni.so
+          sha256sum "$APK" | tee apk.sha256
+          cp "$APK" moss-tts-nano.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moss-tts-nano-apk
+          path: |
+            moss-tts-nano.apk
+            apk.sha256

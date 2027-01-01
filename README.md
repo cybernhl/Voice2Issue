@@ -1,0 +1,39 @@
+# Voice2Issue
+
+手機講話 → 語音辨識（TinyASR，離線）→ 校正逐字稿 → 在
+`cybernhl/event-doorbell` 開一個明文 GitHub issue 派任務 → 各 Muse 自己接任務。
+目的是不用打字就能派任務。
+
+## 現況（2027-01-01）
+
+- [x] 規格：`docs/SPEC.md`
+- [x] Python POC：`poc/voice_task_poc.py`（逐字稿校正、原始版保留、
+      client UUID 防重複、mock 建 issue；5 項測試）
+- [ ] Android App（Kotlin，原始碼由 Muse 333e931 撰寫，參考 MOSS-TTS-Nano / TinyASR 技術規格）
+- [ ] GitHub Actions 建置 APK（草案：`docs/build-apk.yml.draft`，Android 專案就緒後啟用）
+
+## 設計原則
+
+- 辨識錯了也不能漏掉：原始逐字稿永遠保留，校正版另外附，修正清單透明；
+  接收端 Muse 對照兩版推估意圖，ack 時複述理解，使用者在 issue 更正。
+- 三層校正：TinyASR `set_context` 專有名詞偏置 → App 誤辨詞彙表 →
+  接收端推估＋ack 複述把關。
+- 防漏閉環：client UUID 防重複、送出失敗佇列重試、無 ack 視為待處理。
+- 建置一律走 GitHub Actions，不在本地 VM 建置。
+- TinyASR 用最新版，建置時記錄實際 commit SHA。
+
+## 認證
+
+- 開發 push：SSH deploy key（Muse 333e931）。
+- App 開 issue：GitHub token 由 repo 擁有人在 App 內填入一次，
+  以 Android Keystore 加密存手機本機，不寫進 APK 或本 repo。
+  SSH key 不能開 issue，兩者分開。
+
+## POC 執行
+
+```bash
+cd poc
+python3 -m unittest -v
+python3 voice_task_poc.py            # dry-run mock，不連網
+GITHUB_TOKEN=... python3 voice_task_poc.py --send "任務內容"   # 真實開 issue
+```
