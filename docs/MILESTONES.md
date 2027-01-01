@@ -6,7 +6,7 @@
 |---|---|---|
 | `:common` | 邏輯：任務解析/誤辨校正、意圖、GitHub API、離線佇列、token 儲存介面、ASR 引擎介面與狀態（含下載進度）、AppViewModel。**無 Compose** | KMP：Android / JVM / iOS |
 | `:shared` | UI：Compose 畫面（一個螢幕、dialog 選意圖/指派/設定），只依賴 `:common` | Compose Multiplatform |
-| `:androidApp` | Android 入口 + 平台實作：TinyASR JNI 引擎、AudioRecord、Keystore token、持久佇列、CMake native build | Android |
+| `:androidApp` | Android 入口 + 權限（平台實作在 `:common` androidMain：TinyASR JNI、AudioRecord、Keystore、持久佇列） | Android |
 | `:desktopApp` | Desktop 入口（目前模擬 ASR） | JVM |
 
 ## 里程碑
@@ -16,8 +16,8 @@
 - [x] **M2 UI 一個螢幕**：下載進度在上方、逐字稿中間、大按鈕在下方拇指區
       （下載 → 講話 → 停止 → 繼續講/送出），意圖/指派/設定用 dialog。
 - [x] **M3 Logic 抽出 `:common`**：邏輯與 ASR 介面離開 UI 模組，測試跟著邏輯走（`:common:jvmTest`）。
-- [ ] **M4 ASR 平台實作歸位**：TinyASR 引擎移到 `:common` 的 androidMain（expect/actual 工廠），
-      native CMake/JNI 隨模組走，androidApp 只剩入口與權限；desktop 接 JVM 版 TinyASR（JNI .dll/.so）或先接系統辨識。
+- [x] **M4 ASR 平台實作歸位**：TinyASR 引擎、JNI/CMake、Keystore token、持久佇列移到 `:common` androidMain，
+      androidApp 只剩入口與權限。desktop JVM 版 TinyASR 併入 M5。
 - [ ] **M5 Desktop 可用**：desktopApp 真聽寫 + 真送出，與 Android 共用同一套 UI/Logic。
 - [ ] **M6 iOS**：iOS 入口 + ASR actual（TinyASR iOS staticlib 或 Speech framework），驗證共用 UI。
 - [ ] **M7 發佈**：簽名、版本、模型下載校驗（SHA256）、錯誤回報。

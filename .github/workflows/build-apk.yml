@@ -30,9 +30,9 @@ jobs:
           export CC_aarch64_linux_android=$TB/aarch64-linux-android26-clang
           export AR_aarch64_linux_android=$TB/llvm-ar
           cargo build --release --features c-api --target aarch64-linux-android --manifest-path /tmp/tinyasr/Cargo.toml
-          mkdir -p app/androidApp/src/main/cpp/prebuilt/arm64-v8a app/androidApp/src/main/cpp/include
-          cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a app/androidApp/src/main/cpp/prebuilt/arm64-v8a/
-          cp /tmp/tinyasr/include/tinyasr.h app/androidApp/src/main/cpp/include/
+          mkdir -p common/src/androidMain/cpp/prebuilt/arm64-v8a common/src/androidMain/cpp/include
+          cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a common/src/androidMain/cpp/prebuilt/arm64-v8a/
+          cp /tmp/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
       - name: Gradle 9.4.1 (wrapper jar not in repo)
         uses: gradle/actions/setup-gradle@v4
         with:

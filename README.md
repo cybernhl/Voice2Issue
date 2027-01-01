@@ -17,7 +17,7 @@ A cross-platform voice-to-text application that converts speech into text and se
       未來可擴通用版；`androidApp` 入口），minSdk 24 / compileSdk 36
 - [x] GitHub Actions 建置 APK：`.github/workflows/build-apk.yml`
       （Gradle 9.4.1 / AGP 9.2.1 / Kotlin 2.4.20 / Compose Multiplatform 1.11.1，JDK 17）
-- [x] TinyASR 聽寫接上：JNI bridge（`app/androidApp/src/main/cpp`）＋ AudioRecord 16kHz 串流、
+- [x] TinyASR 聽寫接上：JNI bridge（`common/src/androidMain/cpp`）＋ AudioRecord 16kHz 串流、
       `zh-Hant` 模型與 Silero VAD 依 models.json 版本規則下載解壓快取、`set_context` 專有名詞偏置。
       staticlib 本機用 `tools/build-tinyasr-android.ps1` 建（來源 `ref/tinyasr`，不進 git），CI 自動建並記錄 commit SHA
 - [x] GitHub API 真實送出：Ktor 建 issue / 追加 comment、client UUID 防重複搜尋、

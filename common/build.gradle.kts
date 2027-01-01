@@ -52,6 +52,10 @@ kotlin {
             implementation(libs.ktor.client.cio)
             api(libs.jetbrains.androidx.lifecycle.viewmodel)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
+            implementation(libs.kotlinx.coroutines.android)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
@@ -61,9 +65,21 @@ kotlin {
 android {
     namespace = "com.cybernhl.voice2issue.common"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
+
+    // TinyASR JNI 隨 :common 走，androidApp 只剩入口與權限
+    externalNativeBuild {
+        cmake {
+            path = file("src/androidMain/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
         minSdk = 24
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     compileOptions {
