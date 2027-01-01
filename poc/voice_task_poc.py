@@ -60,6 +60,25 @@ class VoiceTask:
         default_factory=lambda: datetime.now(ZoneInfo("Asia/Taipei")).isoformat(timespec="seconds")
     )
     needs_review: bool = False
+    intent: str = "create_issue"  # create_issue | append_last | bug | feature_request
+    labels: list[str] = field(default_factory=list)
+
+
+# 語音指令意圖（Voice-driven GitHub Workflow）：先規則比對，預覽畫面顯示判讀結果，
+# 使用者可改；判不出來預設開新 issue 並標記待確認，絕不丟棄。
+INTENT_PATTERNS: list[tuple[str, str, list[str]]] = [
+    ("append_last", r"追加到(上次|上一張|剛才那張|前一張)|補充到(上次|上一張)", []),
+    ("bug", r"(記錄|記下|記一個|發現).{0,6}(bug|Bug|BUG|錯誤)|這是.{0,4}(bug|Bug)", ["bug"]),
+    ("feature_request", r"feature\s*request|功能需求|整理成.{0,6}(需求|feature)", ["enhancement"]),
+    ("create_issue", r"開一張新|開個新|新增.{0,4}issue|幫我開", []),
+]
+
+
+def detect_intent(corrected: str) -> tuple[str, list[str]]:
+    for intent, pattern, labels in INTENT_PATTERNS:
+        if re.search(pattern, corrected, flags=re.IGNORECASE):
+            return intent, list(labels)
+    return "create_issue", []
 
 
 def correct_transcript(raw: str) -> tuple[str, list[str]]:
@@ -77,15 +96,19 @@ def parse_task(raw: str, default_assignee: str = DEFAULT_ASSIGNEE) -> VoiceTask:
     assignees = sorted(set(MUSE_ID_RE.findall(corrected))) or [default_assignee]
     # 逐字稿太短或校正比例過高時標記待確認，但仍送出（不漏掉），由 ack 複述把關。
     needs_review = len(corrected) < 8 or len(applied) >= 5
+    intent, labels = detect_intent(corrected)
     return VoiceTask(raw.strip(), corrected, applied, assignees,
-                     needs_review=needs_review)
+                     needs_review=needs_review, intent=intent, labels=labels)
 
 
 def build_issue_payload(task: VoiceTask) -> dict:
     first = re.split(r"[。！？\n]", task.corrected_transcript)[0].strip()
-    title = f"[語音任務] {first[:60]}" if first else "[語音任務]（逐字稿待確認）"
+    prefix = {"bug": "[Bug]", "feature_request": "[Feature]",
+              "append_last": "[追加]"}.get(task.intent, "[語音任務]")
+    title = f"{prefix} {first[:60]}" if first else f"{prefix}（逐字稿待確認）"
     body = "\n".join([
         f"指派：{'、'.join(task.assignees)}",
+        f"意圖：{task.intent}",
         f"時間：{task.created_at}（Asia/Taipei）",
         f"client-uuid: {task.client_uuid}",
         "",
@@ -101,7 +124,20 @@ def build_issue_payload(task: VoiceTask) -> dict:
         "接收端請在 ack 複述你理解的任務；理解有誤使用者會在此 issue 更正。"
         + ("本筆校正較多，請特別確認。" if task.needs_review else ""),
     ])
-    return {"title": title, "body": body}
+    payload = {"title": title, "body": body}
+    if task.labels:  # repo 有該 label 才帶，避免 422；App 送出前先查 label 清單
+        payload["labels"] = task.labels
+    return payload
+
+
+def build_comment_payload(task: VoiceTask) -> dict:
+    """append_last：追加到上次那張 issue 的 comment payload。"""
+    return {"body": "\n".join([
+        "## 語音追加（校正版）", task.corrected_transcript or "（空）", "",
+        "## 原始逐字稿", task.raw_transcript or "（空）", "",
+        f"時間：{task.created_at}（Asia/Taipei）",
+        f"client-uuid: {task.client_uuid}",
+    ])}
 
 
 class MockGitHub:
@@ -109,6 +145,8 @@ class MockGitHub:
 
     def __init__(self) -> None:
         self.issues: list[dict] = []
+        self.comments: list[dict] = []
+        self.last_issue_number: int | None = None
 
     def create_issue(self, repo: str, payload: dict) -> dict:
         m = re.search(r"client-uuid: ([0-9a-f-]{36})", payload["body"])
@@ -120,7 +158,15 @@ class MockGitHub:
                  "html_url": f"https://github.com/{repo}/issues/{len(self.issues) + 1}",
                  "deduplicated": False}
         self.issues.append(issue)
+        self.last_issue_number = issue["number"]
         return issue
+
+    def append_to_last(self, repo: str, payload: dict) -> dict:
+        if self.last_issue_number is None:
+            raise ValueError("沒有上次的 issue 可追加；改開新 issue，不要丟棄")
+        comment = {"repo": repo, "issue_number": self.last_issue_number, **payload}
+        self.comments.append(comment)
+        return comment
 
 
 def send_real(repo: str, payload: dict, token: str) -> dict:

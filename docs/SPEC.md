@@ -50,3 +50,23 @@
 - 防漏閉環：client UUID 防重複、送出失敗佇列重試、issue 建好後等 doorbell ack；
   無 ack 視為待處理，不假裝完成。
 - Python POC 已完成：`poc/voice_task_poc.py`（mock GitHub dry-run、5 項測試全過）。
+
+## 專案定位補充（使用者 2027-01-01 20:19 CST 轉來另一位 Muse 的建議，採納分期）
+- Repo description 建議文案："A cross-platform voice-to-text application that converts speech into text and seamlessly creates new GitHub Issues or adds comments to existing Issues in a specified repository. Designed for fast, hands-free note-taking and issue management."（SSH deploy key 無法改 repo description，需 repo 擁有人在 GitHub 設定貼上。）
+- MVP（第一版）：中文聽寫、目標 repo 可設定（預設 cybernhl/event-doorbell）、建新 issue、
+  自動 title/body、發送前預覽修改、PAT 填入（Keystore 加密）。
+- 第二期：搜尋既有 issue 追加 comment（語音追問/更正走這條）、labels 選擇（repo 有該 label 才帶）、
+  英文/多語言 TinyASR 語言包、語音指令意圖分流（「開新 issue」/「追加到上次那張」/「記一個 bug」；
+  先用明確 UI 切換，意圖辨識穩定後再自動）、GitHub App 授權。
+- 暫不做：Milestone（派任務場景用不到）、cross-platform（先 Android，TinyASR 本身可跨平台之後再說）。
+
+## Voice-driven GitHub Workflow（使用者 2027-01-01 20:20 CST 定調）
+定位不只是語音辨識工具，而是用講話操作 GitHub 工作流。語音指令意圖分流：
+| 你講 | 意圖 | 動作 |
+|---|---|---|
+| 「幫我開一張新 Issue …」 | create_issue | 建新 issue（預設） |
+| 「這段話追加到上次那張 Issue …」 | append_last | App 記住上次建的 issue 編號，追加 comment；沒有上次就改開新，不丟棄 |
+| 「幫我記錄今天發現的 Bug …」 | bug | [Bug] 標題＋bug label（repo 有才帶） |
+| 「把這段語音整理成 Feature Request …」 | feature_request | [Feature] 標題＋enhancement label |
+- 發送前預覽一定要顯示判讀出的意圖與目標 issue，判錯一鍵改；判不出來預設開新並標記待確認。
+- POC 已實作意圖判讀＋追加 comment mock，7 項測試全過（2027-01-01）。

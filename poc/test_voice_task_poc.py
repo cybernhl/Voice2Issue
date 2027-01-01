@@ -42,3 +42,25 @@ class TestVoiceTaskPoc(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestIntents(unittest.TestCase):
+    def test_four_voice_commands(self):
+        from voice_task_poc import build_comment_payload
+        self.assertEqual(parse_task("幫我開一張新 Issue，研究穿隧").intent, "create_issue")
+        self.assertEqual(parse_task("這段話追加到上次那張 Issue，補充說明").intent, "append_last")
+        bug = parse_task("幫我記錄今天發現的 Bug，按鈕按了沒反應")
+        self.assertEqual((bug.intent, bug.labels), ("bug", ["bug"]))
+        feat = parse_task("把這段語音整理成 Feature Request，想要桌面小工具")
+        self.assertEqual((feat.intent, feat.labels), ("feature_request", ["enhancement"]))
+        self.assertIn("語音追加", build_comment_payload(
+            parse_task("追加到上次那張 Issue，補一句"))["body"])
+
+    def test_append_to_last_mock(self):
+        from voice_task_poc import build_comment_payload
+        mock = MockGitHub()
+        mock.create_issue("cybernhl/event-doorbell",
+                          build_issue_payload(parse_task("第一張任務內容")))
+        c = mock.append_to_last("cybernhl/event-doorbell",
+                                build_comment_payload(parse_task("追加到上次那張 Issue")))
+        self.assertEqual(c["issue_number"], 1)

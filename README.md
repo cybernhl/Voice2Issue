@@ -1,5 +1,9 @@
 # Voice2Issue
 
+A cross-platform voice-to-text application that converts speech into text and seamlessly creates new GitHub Issues or adds comments to existing Issues in a specified repository. Designed for fast, hands-free note-taking and issue management.
+
+定位：Voice-driven GitHub Workflow——用講話操作 GitHub：開新 Issue、追加到上次那張、記錄 Bug、整理成 Feature Request。
+
 手機講話 → 語音辨識（TinyASR，離線）→ 校正逐字稿 → 在
 `cybernhl/event-doorbell` 開一個明文 GitHub issue 派任務 → 各 Muse 自己接任務。
 目的是不用打字就能派任務。
@@ -8,7 +12,7 @@
 
 - [x] 規格：`docs/SPEC.md`
 - [x] Python POC：`poc/voice_task_poc.py`（逐字稿校正、原始版保留、
-      client UUID 防重複、mock 建 issue；5 項測試）
+      client UUID 防重複、mock 建 issue、四種語音指令意圖判讀；7 項測試）
 - [ ] Android App（Kotlin，原始碼由 Muse 333e931 撰寫，參考 MOSS-TTS-Nano / TinyASR 技術規格）
 - [ ] GitHub Actions 建置 APK（草案：`docs/build-apk.yml.draft`，Android 專案就緒後啟用）
 
