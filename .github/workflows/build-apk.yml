@@ -33,10 +33,14 @@ jobs:
           mkdir -p app/androidApp/src/main/cpp/prebuilt/arm64-v8a app/androidApp/src/main/cpp/include
           cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a app/androidApp/src/main/cpp/prebuilt/arm64-v8a/
           cp /tmp/tinyasr/include/tinyasr.h app/androidApp/src/main/cpp/include/
+      - name: Gradle 9.4.1 (wrapper jar not in repo)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
       - name: Unit tests (common, JVM)
         run: |
           set -o pipefail
-          bash ./gradlew :common:jvmTest --stacktrace 2>&1 | tee gradle-test.log || {
+          gradle :common:jvmTest --stacktrace 2>&1 | tee gradle-test.log || {
             echo "::group::failure excerpt"
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-test.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             echo "::endgroup::"
@@ -45,7 +49,7 @@ jobs:
       - name: Assemble debug APK
         run: |
           set -o pipefail
-          bash ./gradlew :androidApp:assembleDebug --stacktrace 2>&1 | tee gradle-apk.log || {
+          gradle :androidApp:assembleDebug --stacktrace 2>&1 | tee gradle-apk.log || {
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-apk.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
