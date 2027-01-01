@@ -96,7 +96,7 @@ kotlin {
 
 android {
     namespace = "com.cybernhl.voice2issue.shared"
-    compileSdk = 37
+    compileSdk = 36
 
     buildFeatures {
         compose = true
