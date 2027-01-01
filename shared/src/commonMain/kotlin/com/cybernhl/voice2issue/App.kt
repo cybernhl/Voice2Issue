@@ -1,10 +1,9 @@
 package com.cybernhl.voice2issue
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,9 +21,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,25 +42,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 /**
- * 主畫面只做一件事：講話 → 確認 → 送出。
- * 頂欄固定（標題＋設定），底部固定操作列（講話／送出），中間只捲逐字稿與預覽；
- * GitHub 設定收進對話框，平常派任務不佔畫面。
+ * 一個螢幕完成派任務，不捲頁：
+ * 上方固定狀態/模型下載進度，中間逐字稿，下方拇指區大按鈕。
+ * 按鈕依狀態切換：下載模型 → 講話 → 停止 → 繼續講/送出 GitHub。
+ * 意圖、指派 ID、GitHub 設定都用 dialog 選，不塞主畫面。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(
     viewModel: AppViewModel = viewModel { AppViewModel() },
-    onToggleListening: () -> Unit = { viewModel.toggleListening() }
+    onToggleListening: (append: Boolean) -> Unit = { append -> viewModel.toggleListening(append) }
 ) {
     val state by viewModel.uiState.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
+    var showIntentPicker by remember { mutableStateOf(false) }
+    var showAssigneePicker by remember { mutableStateOf(false) }
     val listening = state.asrState is AsrState.Listening
-    val loading = state.asrState is AsrState.Loading
+    val loading = state.asrState as? AsrState.Loading
+    val hasText = state.transcript.isNotBlank()
     val task = remember(state.transcript, state.selectedAssignee, state.selectedIntentOverride) {
         parseTask(
             raw = state.transcript,
@@ -74,16 +80,7 @@ fun App(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Column {
-                            Text("Voice2Issue", fontWeight = FontWeight.Bold)
-                            Text(
-                                "講話 → 確認 → 開 Issue 派任務",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
+                    title = { Text("Voice2Issue", fontWeight = FontWeight.Bold) },
                     actions = {
                         TextButton(onClick = { showSettings = true }) {
                             Text("⚙ 設定", fontSize = 15.sp)
@@ -96,48 +93,62 @@ fun App(
             },
             bottomBar = {
                 Surface(shadowElevation = 8.dp) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Button(
-                            onClick = onToggleListening,
-                            enabled = !loading,
-                            modifier = Modifier.weight(1.2f).height(56.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (listening)
-                                    MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Text(
-                                text = when {
-                                    listening -> "⏹ 停止聽寫"
-                                    loading -> "載入模型中…"
-                                    else -> "🎤 講話派任務"
-                                },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Button(
-                            onClick = { viewModel.sendTask() },
-                            enabled = state.transcript.isNotBlank() && !state.isSending && !listening,
-                            modifier = Modifier.weight(1f).height(56.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            if (state.isSending) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
+                        when {
+                            loading != null -> Button(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.fillMaxWidth().height(64.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("⏳ 模型準備中，請稍候…", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                            listening -> Button(
+                                onClick = { onToggleListening(false) },
+                                modifier = Modifier.fillMaxWidth().height(72.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
                                 )
-                            } else {
-                                Text("🚀 送出", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            ) {
+                                Text("⏹ 講完了，停止", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            }
+                            hasText -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedButton(
+                                    onClick = { onToggleListening(true) },
+                                    modifier = Modifier.weight(1f).height(64.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("🎤 繼續講", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Button(
+                                    onClick = { viewModel.sendTask() },
+                                    enabled = !state.isSending,
+                                    modifier = Modifier.weight(1.4f).height(64.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    if (state.isSending) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text("🚀 送出 GitHub", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            else -> Button(
+                                onClick = { onToggleListening(false) },
+                                modifier = Modifier.fillMaxWidth().height(72.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("🎤 講話派任務", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -149,28 +160,49 @@ fun App(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 狀態列：依 ASR 即時狀態顯示，不留過期訊息
-                val statusText = when (val s = state.asrState) {
-                    is AsrState.Listening -> "🎙️ 正在聽寫，講完按「停止聽寫」"
-                    is AsrState.Loading -> "⏳ ${s.message}"
-                    is AsrState.Error -> "⚠️ 語音辨識錯誤：${s.message}"
-                    else -> state.statusMessage
-                }
+                // 狀態/下載進度固定在上方，按下去馬上看得到在等什麼
                 Surface(
-                    color = if (listening) MaterialTheme.colorScheme.errorContainer
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(8.dp),
+                    color = when {
+                        listening -> MaterialTheme.colorScheme.errorContainer
+                        loading != null -> MaterialTheme.colorScheme.primaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        statusText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                listening -> "🎙️ 正在聽寫…講完按下方「講完了，停止」"
+                                loading != null -> loading.message
+                                state.asrState is AsrState.Error ->
+                                    "⚠️ 語音辨識錯誤：${(state.asrState as AsrState.Error).message}"
+                                else -> state.statusMessage
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (loading != null) {
+                            val progress = loading.progress
+                            if (progress != null) {
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (state.queuedTasks.isNotEmpty()) {
@@ -184,117 +216,145 @@ fun App(
                             color = MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold
                         )
-                        Button(onClick = { viewModel.retryQueuedTasks() }, enabled = !state.isSending) {
-                            Text("重試佇列")
+                        TextButton(
+                            onClick = { viewModel.retryQueuedTasks() },
+                            enabled = !state.isSending
+                        ) { Text("重試佇列") }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("逐字稿", style = MaterialTheme.typography.labelLarge)
+                    if (hasText && !listening) {
+                        TextButton(onClick = { viewModel.clearTranscript() }) { Text("清除重講") }
+                    }
+                }
+                OutlinedTextField(
+                    value = state.transcript,
+                    onValueChange = { viewModel.onTranscriptChange(it) },
+                    placeholder = { Text("按下方大按鈕講話，文字會出現在這裡；也可直接打字或貼上。") },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    enabled = !listening
+                )
+
+                if (hasText) {
+                    // 意圖/指派只顯示目前選擇，點開用 dialog 換
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { showIntentPicker = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "意圖：${intentLabel(task.intent)} ▾",
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
                         }
+                        OutlinedButton(
+                            onClick = { showAssigneePicker = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "指派：${state.selectedAssignee} ▾",
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text(
+                        "📌 ${issueTitle(task)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (task.corrections.isNotEmpty() || task.needsReview) {
+                        Text(
+                            buildString {
+                                if (task.corrections.isNotEmpty()) {
+                                    append("🔧 校正 ${task.corrections.size} 項：")
+                                    append(task.corrections.joinToString("；"))
+                                }
+                                if (task.needsReview) append(" ⚠️ 校正較多，送出前請確認。")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (task.needsReview) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
                 state.lastCreatedIssueNumber?.let { number ->
                     Text(
-                        "🎉 最近建立的 Issue: #$number" +
-                            (state.lastCreatedIssueUrl?.let { "\n$it" } ?: ""),
+                        "🎉 最近建立的 Issue: #$number",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                 }
+            }
+        }
 
-                OutlinedTextField(
-                    value = state.transcript,
-                    onValueChange = { viewModel.onTranscriptChange(it) },
-                    label = { Text("逐字稿（講話自動填入，也可手改）") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 5,
-                    maxLines = 10
-                )
-
-                if (state.transcript.isNotBlank()) {
-                    Text(
-                        "意圖（自動判讀：${intentLabel(task.intent)}）",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.selectedIntentOverride == null,
-                            onClick = { viewModel.onIntentSelect(null) },
-                            label = { Text("自動") }
-                        )
+        if (showIntentPicker) {
+            AlertDialog(
+                onDismissRequest = { showIntentPicker = false },
+                title = { Text("選擇意圖") },
+                text = {
+                    Column {
+                        PickerRow(
+                            label = "自動判讀（目前：${intentLabel(task.intent)}）",
+                            selected = state.selectedIntentOverride == null
+                        ) {
+                            viewModel.onIntentSelect(null); showIntentPicker = false
+                        }
                         Intent.entries.forEach { intent ->
-                            FilterChip(
-                                selected = state.selectedIntentOverride == intent,
-                                onClick = { viewModel.onIntentSelect(intent) },
-                                label = { Text(intentLabel(intent)) }
-                            )
+                            PickerRow(
+                                label = intentLabel(intent),
+                                selected = state.selectedIntentOverride == intent
+                            ) {
+                                viewModel.onIntentSelect(intent); showIntentPicker = false
+                            }
                         }
                     }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showIntentPicker = false }) { Text("取消") }
+                }
+            )
+        }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        if (showAssigneePicker) {
+            AlertDialog(
+                onDismissRequest = { showAssigneePicker = false },
+                title = { Text("指派 Muse ID") },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState())
                     ) {
-                        Text("指派 Muse ID", style = MaterialTheme.typography.labelLarge)
+                        state.museIds.forEach { museId ->
+                            PickerRow(
+                                label = museId,
+                                selected = state.selectedAssignee == museId
+                            ) {
+                                viewModel.onAssigneeSelect(museId); showAssigneePicker = false
+                            }
+                        }
                         TextButton(
                             onClick = { viewModel.refreshMuseIds() },
                             enabled = !state.isLoadingMuseIds
                         ) {
-                            Text(if (state.isLoadingMuseIds) "更新名冊中…" else "↻ 更新名冊")
+                            Text(if (state.isLoadingMuseIds) "更新名冊中…" else "↻ 從 muse-signin-book 更新名冊")
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        state.museIds.forEach { museId ->
-                            FilterChip(
-                                selected = state.selectedAssignee == museId,
-                                onClick = { viewModel.onAssigneeSelect(museId) },
-                                label = { Text(museId) }
-                            )
-                        }
-                    }
-
-                    // 預覽：只顯示標題與校正差異，不重複整份內文
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("📌 預覽標題", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                issueTitle(task),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            if (task.correctedTranscript != state.transcript.trim()) {
-                                Text("📝 校正後內文", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                                Text(task.correctedTranscript, style = MaterialTheme.typography.bodyMedium)
-                            }
-                            if (task.corrections.isNotEmpty()) {
-                                Text(
-                                    "🔧 自動校正 ${task.corrections.size} 項：" + task.corrections.joinToString("；"),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            if (task.needsReview) {
-                                Text(
-                                    "⚠️ 本筆校正較多或長度較短，送出前請特別確認。",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showAssigneePicker = false }) { Text("取消") }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-            }
+            )
         }
 
         if (showSettings) {
@@ -336,6 +396,20 @@ fun App(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun PickerRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(label, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

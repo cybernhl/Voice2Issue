@@ -239,8 +239,8 @@ class TinyAsrEngine(private val context: Context) : AsrEngine {
             }
             return bestUrl ?: throw IllegalStateException("models.json 找不到 $code（lib v$libVersion）")
         }
-        if (!asrFile.exists()) downloadGzip(resolve(LANG), asrFile)
-        if (!vadFile.exists()) downloadGzip(resolve("silero-vad"), vadFile)
+        if (!asrFile.exists()) downloadGzip(resolve(LANG), asrFile, "下載 TinyASR 中文模型")
+        if (!vadFile.exists()) downloadGzip(resolve("silero-vad"), vadFile, "下載語音活動偵測模型")
     }
 
     private fun fetchText(url: String): String {
@@ -250,12 +250,35 @@ class TinyAsrEngine(private val context: Context) : AsrEngine {
         return conn.inputStream.bufferedReader().use { it.readText() }
     }
 
-    private fun downloadGzip(url: String, target: File) {
+    private fun downloadGzip(url: String, target: File, label: String) {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 30_000
         conn.readTimeout = 120_000
+        val total = conn.contentLengthLong
         val tmp = File(target.parentFile, target.name + ".tmp")
-        GZIPInputStream(conn.inputStream).use { input ->
+        var downloaded = 0L
+        var lastPercent = -1
+        // 邊下載邊解壓，同時以壓縮檔位元組數回報進度給 UI 進度條
+        val counting = object : java.io.FilterInputStream(conn.inputStream) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = super.read(b, off, len)
+                if (n > 0) {
+                    downloaded += n
+                    if (total > 0) {
+                        val percent = (downloaded * 100 / total).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            _state.value = AsrState.Loading(
+                                "$label… $percent%（${downloaded / 1_000_000} / ${total / 1_000_000} MB）",
+                                progress = downloaded.toFloat() / total
+                            )
+                        }
+                    }
+                }
+                return n
+            }
+        }
+        GZIPInputStream(counting).use { input ->
             tmp.outputStream().use { output -> input.copyTo(output) }
         }
         if (!tmp.renameTo(target)) {

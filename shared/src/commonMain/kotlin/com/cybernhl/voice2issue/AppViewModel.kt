@@ -48,6 +48,9 @@ class AppViewModel(
     )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // 「繼續講」時保留既有逐字稿，新聽寫接在後面
+    private var appendBase: String = ""
+
     init {
         refreshMuseIds()
         viewModelScope.launch {
@@ -55,14 +58,14 @@ class AppViewModel(
                 _uiState.update { current ->
                     when (asrState) {
                         is AsrState.Listening -> current.copy(
-                            transcript = asrState.partialText,
-                            rawTranscript = asrState.partialText,
+                            transcript = appendBase + asrState.partialText,
+                            rawTranscript = appendBase + asrState.partialText,
                             asrState = asrState,
                             statusMessage = "正在聽寫，講完按「停止聽寫」。"
                         )
                         is AsrState.Finished -> current.copy(
-                            transcript = asrState.finalText,
-                            rawTranscript = asrState.finalText,
+                            transcript = (appendBase + asrState.finalText).trim(),
+                            rawTranscript = (appendBase + asrState.finalText).trim(),
                             asrState = asrState,
                             statusMessage = "聽寫完成，確認預覽後按「送出」。"
                         )
@@ -83,6 +86,14 @@ class AppViewModel(
 
     fun onTranscriptChange(newTranscript: String) {
         _uiState.update { it.copy(transcript = newTranscript, rawTranscript = newTranscript) }
+    }
+
+    fun clearTranscript() {
+        appendBase = ""
+        _uiState.update {
+            it.copy(transcript = "", rawTranscript = "", selectedIntentOverride = null,
+                statusMessage = "請點擊下方「講話派任務」，或直接打字/貼上。")
+        }
     }
 
     fun onIntentSelect(intent: Intent?) {
@@ -134,11 +145,13 @@ class AppViewModel(
         _uiState.update { it.copy(token = newToken) }
     }
 
-    fun toggleListening() {
+    fun toggleListening(append: Boolean = false) {
         when (_uiState.value.asrState) {
             is AsrState.Listening -> asrEngine.stopListening()
-            is AsrState.Loading -> Unit // 模型載入中，忽略連點
+            is AsrState.Loading -> Unit // 模型下載/載入中，忽略連點
             else -> {
+                appendBase = if (append && _uiState.value.transcript.isNotBlank())
+                    _uiState.value.transcript.trim() + " " else ""
                 asrEngine.setContextVocab(CONTEXT_VOCAB + _uiState.value.museIds)
                 asrEngine.startListening()
             }

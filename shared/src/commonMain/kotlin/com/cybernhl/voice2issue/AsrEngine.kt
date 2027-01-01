@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 sealed class AsrState {
     object Idle : AsrState()
     /** 模型下載 / 載入中（真 TinyASR 第一次啟動）。 */
-    data class Loading(val message: String) : AsrState()
+    data class Loading(val message: String, val progress: Float? = null) : AsrState()
     data class Listening(val partialText: String) : AsrState()
     data class Finished(val finalText: String) : AsrState()
     data class Error(val message: String) : AsrState()
