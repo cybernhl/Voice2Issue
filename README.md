@@ -13,8 +13,12 @@ A cross-platform voice-to-text application that converts speech into text and se
 - [x] 規格：`docs/SPEC.md`
 - [x] Python POC：`poc/voice_task_poc.py`（逐字稿校正、原始版保留、
       client UUID 防重複、mock 建 issue、四種語音指令意圖判讀；7 項測試）
-- [ ] Android App（Kotlin，原始碼由 Muse 333e931 撰寫，參考 MOSS-TTS-Nano / TinyASR 技術規格）
-- [ ] GitHub Actions 建置 APK（草案：`docs/build-apk.yml.draft`，Android 專案就緒後啟用）
+- [x] Android App 骨架：JetBrains Compose Multiplatform（`shared` commonMain UI＋邏輯，
+      未來可擴通用版；`androidApp` 入口），minSdk 24 / compileSdk 36
+- [x] GitHub Actions 建置 APK：`.github/workflows/build-apk.yml`
+      （Gradle 9.4.1 / AGP 9.2.1 / Kotlin 2.4.20 / Compose Multiplatform 1.11.1，JDK 17）
+- [ ] TinyASR 聽寫接上（最新版，建置記錄 commit SHA）
+- [ ] GitHub API 真實送出（token Keystore 加密、離線佇列、ack 閉環）
 
 ## 設計原則
 
