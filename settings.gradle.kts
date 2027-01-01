@@ -110,3 +110,5 @@ rootProject.name = "Voice2Issue"
 include(":shared")//UI
 include(":androidApp")
 project(":androidApp").projectDir = File("./app/androidApp")
+include(":desktopApp")
+project(":desktopApp").projectDir = File("./app/desktopApp")
