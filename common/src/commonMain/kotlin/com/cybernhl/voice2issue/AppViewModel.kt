@@ -135,6 +135,39 @@ class AppViewModel(
         }
     }
 
+    /** 產生 QR 匯入字串；includeToken 時 QR 等同 token 本人，UI 必須警告。 */
+    fun exportProfileText(includeToken: Boolean): String {
+        val current = _uiState.value
+        return ProfileCodec.encode(
+            repo = current.repo,
+            assignee = current.selectedAssignee,
+            token = if (includeToken) current.token else null,
+            nowEpochSeconds = epochMillis() / 1000
+        )
+    }
+
+    /** 匯入 QR/貼上字串：驗證通過才寫入儲存；失敗只更新狀態訊息。 */
+    fun importProfileText(text: String): Boolean {
+        val result = ProfileCodec.decode(text, epochMillis() / 1000)
+        return result.fold(
+            onSuccess = { payload ->
+                onRepoChange(payload.repo)
+                payload.assignee?.let { onAssigneeSelect(it) }
+                payload.token?.let { onTokenChange(it) }
+                _uiState.update {
+                    it.copy(statusMessage = "已匯入 profile：repo=${payload.repo}" +
+                        (payload.assignee?.let { a -> "，指派 $a" } ?: "") +
+                        if (payload.token != null) "，token 已更新（加密儲存）" else "（未含 token）")
+                }
+                true
+            },
+            onFailure = { e ->
+                _uiState.update { it.copy(statusMessage = "匯入失敗：${e.message}") }
+                false
+            }
+        )
+    }
+
     fun onRepoChange(newRepo: String) {
         tokenStorage.saveRepo(newRepo)
         _uiState.update { it.copy(repo = newRepo) }

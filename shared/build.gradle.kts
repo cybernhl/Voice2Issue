@@ -72,9 +72,11 @@ kotlin {
             implementation(kotlin("test"))
         }
         jvmMain.dependencies {
+            implementation(libs.zxing.core)
         }
 
         androidMain.dependencies {
+            implementation(libs.zxing.core)
             implementation(libs.jetbrains.compose.ui.tooling.preview)
             implementation(libs.jetbrains.compose.ui.tooling)
         }

@@ -25,6 +25,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -61,6 +62,9 @@ fun App(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
+    var qrText by remember { mutableStateOf<String?>(null) }
+    var qrIncludeToken by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
     var showIntentPicker by remember { mutableStateOf(false) }
     var showAssigneePicker by remember { mutableStateOf(false) }
     val listening = state.asrState is AsrState.Listening
@@ -362,7 +366,10 @@ fun App(
                 onDismissRequest = { showSettings = false },
                 title = { Text("GitHub 設定（加密儲存）") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         OutlinedTextField(
                             value = state.repo,
                             onValueChange = { viewModel.onRepoChange(it) },
@@ -378,6 +385,42 @@ fun App(
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation()
                         )
+                        // QR 匯入/匯出 profile（repo/指派/可選 token，10 分鐘有效）
+                        Text("裝置間匯入（QR）", fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = qrIncludeToken,
+                                onCheckedChange = { qrIncludeToken = it; qrText = null }
+                            )
+                            Text("QR 包含 token（等同 token 本人，勿截圖分享）")
+                        }
+                        TextButton(onClick = { qrText = viewModel.exportProfileText(qrIncludeToken) }) {
+                            Text("產生匯入 QR（10 分鐘有效）")
+                        }
+                        qrText?.let { text ->
+                            QrCodeImage(text, modifier = Modifier.size(240.dp).align(Alignment.CenterHorizontally))
+                            Text(
+                                if (qrIncludeToken) "⚠️ 此 QR 含 token，掃到的人就能用；用完請關閉，勿截圖傳送。"
+                                else "此 QR 不含 token，只有 repo 與指派 ID。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        OutlinedTextField(
+                            value = importText,
+                            onValueChange = { importText = it },
+                            label = { Text("貼上 profile 字串匯入（相機掃描待做）") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2, maxLines = 4
+                        )
+                        TextButton(
+                            onClick = {
+                                if (viewModel.importProfileText(importText)) {
+                                    importText = ""; showSettings = false
+                                }
+                            },
+                            enabled = importText.isNotBlank()
+                        ) { Text("匯入 profile") }
                         TextButton(onClick = {
                             viewModel.simulateSampleSpeech(
                                 "你在Evento那一串跟一下，跟他說我在交付你這個任務，你在開發中，" +

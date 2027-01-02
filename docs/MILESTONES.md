@@ -37,3 +37,14 @@
   各平台引擎是 actual 實作，UI 只看狀態流，不碰平台 API。
 - ViewModel 放 `:common`（lifecycle-viewmodel 是 multiplatform），UI 只 collect state。
 - token/佇列以介面放 `:common`，加密與持久化是平台實作（Android Keystore 先行）。
+
+## QR profile 匯入（2027-01-02 原型）
+
+- 格式 `voice2issue://profile/v1?d=<base64url(JSON)>`：v、repo、assignee、token（可選）、
+  exp（預設 10 分鐘）、nonce。編解碼在 `:common` ProfileCodec，附單元測試。
+- exp 驗證容忍 ±5 分鐘時鐘偏差（裝置時間不準不誤殺；有效窗最多多 5 分鐘）。
+- token 只在使用者主動勾選產生 QR 時放入；QR 等同 token 本人，UI 明確警告勿截圖分享，
+  產生後不落盤、不進 log。匯入寫入既有 TokenStorage（Android Keystore / Desktop AES-GCM 檔案）。
+- 顯示 QR：Android/Desktop 用 zxing core 產生；iOS 先不顯示。匯入目前貼上字串；
+  相機掃描（ML Kit/CameraX）待做，避免先引入重依賴。
+- nonce 目前只記錄、未做防重放驗證（原型限制）。
