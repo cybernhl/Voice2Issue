@@ -103,10 +103,22 @@ jobs:
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-desktop.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
+      - name: Package distributable with native lib inside
+        run: |
+          set -o pipefail
+          gradle :desktopApp:createDistributable --stacktrace 2>&1 | tee gradle-dist.log || {
+            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+          APP=$(find app/desktopApp/build/compose/binaries -maxdepth 4 -type d -name Voice2Issue | head -1)
+          echo "APP=$APP"; ls "$APP"
+          mkdir -p "$APP/native" && cp native/libtinyasr_jni.so "$APP/native/"
+          tar -czf Voice2Issue-desktop-linux.tar.gz -C "$(dirname "$APP")" Voice2Issue
       - uses: actions/upload-artifact@v4
         with:
-          name: Voice2Issue-desktop-linux-native
+          name: Voice2Issue-desktop-linux
           path: |
+            Voice2Issue-desktop-linux.tar.gz
             native/libtinyasr_jni.so
             tinyasr-commit.txt
 
@@ -140,13 +152,70 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
-      - name: Compile desktop
+      - name: Compile + package distributable with dll inside
         shell: bash
-        run: gradle :desktopApp:compileKotlin --stacktrace
+        run: |
+          set -o pipefail
+          gradle :desktopApp:createDistributable --stacktrace 2>&1 | tee gradle-dist.log || {
+            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+          APP=$(find app/desktopApp/build/compose/binaries -maxdepth 4 -type d -name Voice2Issue | head -1)
+          echo "APP=$APP"; ls "$APP"
+          mkdir -p "$APP/native" && cp native/tinyasr_jni.dll "$APP/native/"
+          echo "APP_DIR=$APP" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: Voice2Issue-desktop-windows-native
-          path: native/tinyasr_jni.dll
+          name: Voice2Issue-desktop-windows
+          path: |
+            ${{ env.APP_DIR }}
+            native/tinyasr_jni.dll
+
+  desktop-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Rust host target
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build TinyASR staticlib (macos) + JNI .dylib
+        run: |
+          git clone --depth 1 https://github.com/dkaraush/tinyasr /tmp/tinyasr
+          git -C /tmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
+          cargo build --release --features c-api --manifest-path /tmp/tinyasr/Cargo.toml
+          mkdir -p native common/src/androidMain/cpp/include
+          cp /tmp/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
+          clang++ -O2 -fPIC -dynamiclib -std=c++17 \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" \
+            common/src/androidMain/cpp/tinyasr_jni.cpp \
+            /tmp/tinyasr/target/release/libtinyasr.a \
+            -o native/libtinyasr_jni.dylib
+          nm -gU native/libtinyasr_jni.dylib | grep Java_com_cybernhl_voice2issue_TinyAsrNative
+      - name: Gradle 9.4.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - name: Compile + package distributable with dylib inside
+        run: |
+          set -o pipefail
+          gradle :desktopApp:createDistributable --stacktrace 2>&1 | tee gradle-dist.log || {
+            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+          APP=$(find app/desktopApp/build/compose/binaries -maxdepth 5 -type d -name "Voice2Issue.app" | head -1)
+          echo "APP=$APP"; ls "$APP/Contents"
+          mkdir -p "$APP/Contents/native" && cp native/libtinyasr_jni.dylib "$APP/Contents/native/"
+          ditto -c -k --keepParent "$APP" Voice2Issue-desktop-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Voice2Issue-desktop-macos
+          path: |
+            Voice2Issue-desktop-macos.zip
+            native/libtinyasr_jni.dylib
+            tinyasr-commit.txt
 
   ios-compile:
     runs-on: macos-latest
