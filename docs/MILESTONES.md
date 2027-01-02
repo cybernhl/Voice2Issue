@@ -66,5 +66,7 @@
   新 repo 內同樣以 submodule 掛 TinyASR，jitpack 建置先 init submodule）。
 - iOS：ASR stub＋compile CI 綠；真接需 Rust aarch64-apple-ios staticlib＋cinterop＋
   AVAudioEngine，尚未做，不宣稱可用。
-- 待使用者：建 `tinyasr-kmp` repo、加 deploy key（已提供公鑰）、JitPack 授權；
-  之後把 :common 整包搬過去打 tag，Voice2Issue 改依賴 JitPack 座標。
+- 已搬遷（2027-01-02）：`cybernhl/tinyasr-kmp` repo 已建、:common 整包搬入並打 tag 0.1.0；
+  Voice2Issue 移除 :common，:shared 依賴座標 `com.github.cybernhl:tinyasr-kmp:0.1.0`，
+  JitPack 首次建置前以 `libs/tinyasr-kmp` submodule + composite build 過渡（座標不變，
+  JitPack 可取後移除 submodule/includeBuild）。JitPack 首次建置可能需在 jitpack.io 觸發/授權。

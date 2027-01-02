@@ -1,6 +1,6 @@
 # Build TinyASR staticlib and JNI dynamic library (tinyasr_jni.dll) for Desktop Windows
 param(
-    [string]$SourceDir = "$PSScriptRoot\..\ref\tinyasr"
+    [string]$SourceDir = "$PSScriptRoot\..\libs\tinyasr-kmp\ref\tinyasr"
 )
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
@@ -28,8 +28,8 @@ if ($env:JAVA_HOME -and (Test-Path "$env:JAVA_HOME\include\jni.h")) {
 $jdkWin32 = Join-Path $jdkInclude "win32"
 
 Write-Host "2. Compiling tinyasr_jni.dll with g++..."
-$cppSrc = "$root\common\src\androidMain\cpp\tinyasr_jni.cpp"
-$cppInc = "$root\ref\tinyasr\include"
+$cppSrc = "$root\libs\tinyasr-kmp\src\androidMain\cpp\tinyasr_jni.cpp"
+$cppInc = "$root\libs\tinyasr-kmp\ref\tinyasr\include"
 $staticLib = "$SourceDir\target\release\libtinyasr.a"
 $dllOut = "$nativeDir\tinyasr_jni.dll"
 

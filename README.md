@@ -13,7 +13,7 @@ A cross-platform voice-to-text application that converts speech into text and se
 - [x] 規格：`docs/SPEC.md`
 - [x] Python POC：`poc/voice_task_poc.py`（逐字稿校正、原始版保留、
       client UUID 防重複、mock 建 issue、四種語音指令意圖判讀；7 項測試）
-- [x] 模組化：`:common` 邏輯（無 Compose，含 ASR 介面/ViewModel/測試）、`:shared` Compose UI、
+- [x] 模組化：邏輯＋ASR 已搬到獨立 repo `cybernhl/tinyasr-kmp`（JitPack 座標 `com.github.cybernhl:tinyasr-kmp`，過渡期 submodule+composite build）、`:shared` Compose UI、
       `:androidApp` 入口、`:desktopApp` 入口；里程碑見 `docs/MILESTONES.md`
 - [x] UI 一個螢幕：模型下載進度在上方、逐字稿中間、大按鈕下方拇指區、意圖/指派/設定用 dialog
 - [x] Desktop 真 TinyASR 引擎（`:common` jvmMain，javax.sound 收音；**Windows 實機聽寫已驗證**

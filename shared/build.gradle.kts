@@ -55,7 +55,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":common"))
+            api("com.github.cybernhl:tinyasr-kmp:0.1.0")
             implementation(libs.kotlin.stdlib)
             implementation(libs.jetbrains.compose.runtime)
             implementation(libs.jetbrains.compose.foundation)

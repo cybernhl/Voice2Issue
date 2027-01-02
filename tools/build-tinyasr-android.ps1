@@ -2,7 +2,7 @@
 # Source: ref/tinyasr (local clone, not in git) or pass -SourceDir.
 # Records the exact TinyASR commit in cpp/prebuilt/tinyasr-commit.txt (not in git).
 param(
-    [string]$SourceDir = "$PSScriptRoot\..\ref\tinyasr",
+    [string]$SourceDir = "$PSScriptRoot\..\libs\tinyasr-kmp\ref\tinyasr",
     [string]$NdkDir = "E:\SDK\ndk\27.2.12479018"
 )
 $ErrorActionPreference = "Stop"
@@ -15,7 +15,7 @@ $env:AR_aarch64_linux_android = "$tb\llvm-ar.exe"
 cargo build --release --features c-api --target aarch64-linux-android --manifest-path "$SourceDir\Cargo.toml"
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 
-$cpp = "$root\common\src\androidMain\cpp"
+$cpp = "$root\libs\tinyasr-kmp\src\androidMain\cpp"
 New-Item -ItemType Directory -Force "$cpp\include", "$cpp\prebuilt\arm64-v8a" | Out-Null
 Copy-Item "$SourceDir\include\tinyasr.h" "$cpp\include\tinyasr.h" -Force
 Copy-Item "$SourceDir\target\aarch64-linux-android\release\libtinyasr.a" "$cpp\prebuilt\arm64-v8a\libtinyasr.a" -Force
