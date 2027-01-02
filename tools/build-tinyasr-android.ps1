@@ -15,7 +15,7 @@ $env:AR_aarch64_linux_android = "$tb\llvm-ar.exe"
 cargo build --release --features c-api --target aarch64-linux-android --manifest-path "$SourceDir\Cargo.toml"
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 
-$cpp = "$root\tinyasr-jni\src\androidMain\cpp"
+$cpp = "$root\common\src\androidMain\cpp"
 New-Item -ItemType Directory -Force "$cpp\include", "$cpp\prebuilt\arm64-v8a" | Out-Null
 Copy-Item "$SourceDir\include\tinyasr.h" "$cpp\include\tinyasr.h" -Force
 Copy-Item "$SourceDir\target\aarch64-linux-android\release\libtinyasr.a" "$cpp\prebuilt\arm64-v8a\libtinyasr.a" -Force

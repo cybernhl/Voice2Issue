@@ -1,0 +1,11 @@
+# JitPack config for the future standalone tinyasr-kmp repo (this :common unit
+# becomes the repo root; TinyASR stays a git submodule at ref/tinyasr).
+# NOTE: JitPack is Linux-only; Android AAR needs Android SDK/NDK + Rust
+# aarch64 staticlib built from the submodule into
+# src/androidMain/cpp/prebuilt/arm64-v8a/ before publishing.
+jdk:
+  - openjdk17
+before_install:
+  - git submodule update --init --depth 1
+install:
+  - ./gradlew :common:publishToMavenLocal -x test --stacktrace

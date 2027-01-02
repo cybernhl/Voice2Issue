@@ -1,0 +1,3 @@
+[submodule "ref/tinyasr"]
+	path = ref/tinyasr
+	url = https://github.com/dkaraush/tinyasr.git

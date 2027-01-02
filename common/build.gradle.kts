@@ -7,10 +7,13 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.serialization)
+    `maven-publish`
 }
 
-group = "com.cybernhl.voice2issue.common"
-version = "1.0-SNAPSHOT"
+// :common 即 tinyasr-kmp：將來整包搬進新 repo 以 JitPack 發佈。
+// 座標 com.github.cybernhl:tinyasr-kmp:<tag>
+group = "com.github.cybernhl"
+version = "0.1.0"
 
 kotlin {
     jvm {
@@ -42,7 +45,6 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":tinyasr-jni"))
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.serialization.json)
             implementation(libs.kotlin.stdlib)
@@ -65,14 +67,26 @@ kotlin {
 android {
     namespace = "com.cybernhl.voice2issue.common"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild {
+        cmake {
+            path = file("src/androidMain/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
 
     defaultConfig {
         minSdk = 24
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+}
+
+publishing {
+    repositories { mavenLocal() }
 }

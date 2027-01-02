@@ -49,14 +49,22 @@
   相機掃描（ML Kit/CameraX）待做，避免先引入重依賴。
 - nonce 目前只記錄、未做防重放驗證（原型限制）。
 
-## tinyasr-jni 獨立 repo / JitPack 預備（2027-01-02）
+## tinyasr-kmp（:common 即將來獨立 repo，2027-01-02 定案）
 
-- 已抽成 `:tinyasr-jni` module（KMP android+jvm+ios）：JNI cpp、Kotlin native 宣告、
-  AsrEngine/AsrState、事件/模型解析、各平台引擎；不含 GitHub/佇列/UI 業務邏輯，
-  詞彙偏置由呼叫端注入。`:common` 單向依賴它。
-- maven-publish 已設定，座標 `com.github.cybernhl:tinyasr-jni:0.1.0`；`tinyasr-jni/jitpack.yml`
-  與模組 README（座標/用法/平台矩陣）就緒。
-- 待使用者：建立獨立 repo（建議名 `tinyasr-jni`）、給 deploy key、JitPack 授權/首次建置。
-  注意 JitPack 是 Linux 環境，Android AAR 需 SDK/NDK＋Rust staticlib 預建，jitpack.yml 已註明限制。
-- 切換步驟：獨立 repo push 本 module 內容並打 tag → JitPack 建置成功 → Voice2Issue
-  settings 移除 :tinyasr-jni、:common 改依賴 JitPack 座標＋jitpack maven repo → CI 綠後刪除本地 module。
+- **`:common` 就是 tinyasr-kmp 單位**：邏輯層＋TinyASR ASR（Android/Desktop/iOS）整包，
+  將來搬進新 repo `tinyasr-kmp` 以 JitPack 發佈，座標 `com.github.cybernhl:tinyasr-kmp:<tag>`
+  （不用 tinyasr-jni 名，因為 iOS 不是 JNI）。`:shared` 是 UI library，共用 :common，
+  之後也可抽成 library 分享；業務邏輯不塞回 UI。
+- TinyASR 上游以 **git submodule** 掛在 `ref/tinyasr`，釘 commit
+  `82df8aaa266baacd80f54f80459028dd24e55b31`（官方 code repo dkaraush/tinyasr；
+  TelegramMessenger/TinyASR 是 Hugging Face 模型庫）。不複製 header，CMake/CI/ps1
+  直接指 submodule 的 include/ 與 Cargo.toml。
+- submodule 更新：`git submodule update --remote ref/tinyasr` 後檢查 diff、CI 綠才 commit
+  新釘版；平常 clone 用 `git clone --recurse-submodules` 或 `git submodule update --init`。
+- maven-publish 已在 :common 設定；`common/jitpack.yml`＋`common/README.md` 就緒
+  （JitPack Linux 環境建 Android AAR 需 SDK/NDK＋Rust staticlib，限制已註明；
+  新 repo 內同樣以 submodule 掛 TinyASR，jitpack 建置先 init submodule）。
+- iOS：ASR stub＋compile CI 綠；真接需 Rust aarch64-apple-ios staticlib＋cinterop＋
+  AVAudioEngine，尚未做，不宣稱可用。
+- 待使用者：建 `tinyasr-kmp` repo、加 deploy key（已提供公鑰）、JitPack 授權；
+  之後把 :common 整包搬過去打 tag，Voice2Issue 改依賴 JitPack 座標。

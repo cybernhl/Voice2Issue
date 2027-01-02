@@ -4,7 +4,7 @@
 #include <jni.h>
 #include <cstring>
 #include <string>
-#include "include/tinyasr.h"
+#include "tinyasr.h" // from ref/tinyasr submodule
 
 #ifdef TINYASR_STUB
 extern "C" {

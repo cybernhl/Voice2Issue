@@ -28,8 +28,8 @@ if ($env:JAVA_HOME -and (Test-Path "$env:JAVA_HOME\include\jni.h")) {
 $jdkWin32 = Join-Path $jdkInclude "win32"
 
 Write-Host "2. Compiling tinyasr_jni.dll with g++..."
-$cppSrc = "$root\tinyasr-jni\src\androidMain\cpp\tinyasr_jni.cpp"
-$cppInc = "$root\tinyasr-jni\src\androidMain\cpp\include"
+$cppSrc = "$root\common\src\androidMain\cpp\tinyasr_jni.cpp"
+$cppInc = "$root\ref\tinyasr\include"
 $staticLib = "$SourceDir\target\release\libtinyasr.a"
 $dllOut = "$nativeDir\tinyasr_jni.dll"
 

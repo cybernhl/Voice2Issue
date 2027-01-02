@@ -1,9 +1,0 @@
-# JitPack build config for the future standalone tinyasr-jni repo.
-# NOTE: JitPack runs Linux only; Android AAR needs Android SDK/NDK and the Rust
-# aarch64 staticlib prebuilt into src/androidMain/cpp/prebuilt/arm64-v8a/.
-# Until that is automated, JitPack can publish the JVM/metadata artifacts;
-# Android consumers may need the AAR from GitHub Actions artifacts instead.
-jdk:
-  - openjdk17
-install:
-  - ./gradlew :tinyasr-jni:publishToMavenLocal -x test --stacktrace
