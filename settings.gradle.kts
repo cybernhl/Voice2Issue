@@ -106,6 +106,7 @@ apply(from = "gradle/include_utils.gradle.kts")
 val includeExternalProject = extra["includeExternalProject"] as (String, String) -> Unit
 
 rootProject.name = "Voice2Issue"
+include(":tinyasr-jni")//TinyASR JNI + engines (future standalone repo, JitPack)
 include(":common")//Logic: task parsing, GitHub API, queue, ASR interface, ViewModel (no Compose)
 include(":shared")//UI only (Compose), depends on :common
 include(":androidApp")

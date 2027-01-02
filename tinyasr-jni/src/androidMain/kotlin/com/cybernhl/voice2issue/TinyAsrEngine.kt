@@ -1,5 +1,11 @@
 package com.cybernhl.voice2issue
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -11,32 +17,27 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
-import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioSystem
-import javax.sound.sampled.DataLine
-import javax.sound.sampled.TargetDataLine
 
 /**
- * Desktop 真 TinyASR 引擎：javax.sound 收音 16 kHz mono -> JNI session。
- * 模型第一次用時下載到 ~/.voice2issue/tinyasr/（含進度），之後離線可用。
- * 下載後記錄 SHA256 sidecar，之後載入前比對（models.json 無 hash，屬 TOFU 校驗）。
+ * 真 TinyASR 引擎：AudioRecord 16 kHz mono -> JNI session_push -> 事件 JSON。
+ * 模型不在 APK 裡：第一次用時依 models.json 版本規則下載 zh-Hant + silero-vad，
+ * 解壓到 filesDir/tinyasr/，之後離線可用。語言固定 zh-Hant（一次一種語言）。
  */
-class DesktopTinyAsrEngine(
-    private val dataDir: File = File(System.getProperty("user.home"), ".voice2issue")
-) : AsrEngine {
+class TinyAsrEngine(private val context: Context) : AsrEngine {
     private val _state = MutableStateFlow<AsrState>(AsrState.Idle)
     override val state: StateFlow<AsrState> = _state
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var contextVocab: List<String> = CONTEXT_VOCAB
+    private var contextVocab: List<String> = emptyList() // 由呼叫端 setContextVocab 注入，模組不綁業務詞彙
     private var models: Long = 0
     private var session: Long = 0
     private var recordJob: Job? = null
     @Volatile private var recording = false
+
     private val events = TinyAsrEventAccumulator()
 
     override fun setContextVocab(vocab: List<String>) {
@@ -46,9 +47,13 @@ class DesktopTinyAsrEngine(
     override fun startListening() {
         if (recording) return
         if (!TinyAsrNative.loaded) {
-            _state.value = AsrState.Error(
-                "找不到 native library（libtinyasr_jni）。請把建置產物放到 native/ 或設定 VOICE2ISSUE_NATIVE_LIB。"
-            )
+            _state.value = AsrState.Error("native library 未載入（libtinyasr_jni.so 缺失）")
+            return
+        }
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            _state.value = AsrState.Error("需要麥克風權限，請授權後再按一次")
             return
         }
         recording = true
@@ -57,13 +62,15 @@ class DesktopTinyAsrEngine(
                 ensureModelsLoaded()
                 val err = arrayOf("")
                 session = TinyAsrNative.nativeSessionNew(
-                    models, TinyAsrModels.LANG, contextVocab.joinToString(" "), err
+                    models, LANG, contextVocab.joinToString(" "), err
                 )
                 if (session == 0L) throw IllegalStateException(err[0].ifBlank { "session 建立失敗" })
                 events.reset()
                 _state.value = AsrState.Listening("")
                 recordLoop()
-                events.apply(TinyAsrNative.nativeSessionFinish(session))
+                // stopListening 把 recording=false 後走到這裡，做 finish 定稿
+                val eventsJson = TinyAsrNative.nativeSessionFinish(session)
+                events.apply(eventsJson)
                 _state.value = AsrState.Finished(events.text.trim())
             } catch (e: Exception) {
                 _state.value = AsrState.Error(e.message ?: e.javaClass.simpleName)
@@ -78,10 +85,11 @@ class DesktopTinyAsrEngine(
     }
 
     override fun stopListening() {
-        recording = false
+        recording = false // recordLoop 結束後在同一 coroutine 做 finish
     }
 
     override fun simulateSpeech(fullText: String) {
+        // 保留 UI 測試按鈕：不收音，逐段吐字
         recordJob?.cancel()
         recordJob = scope.launch {
             var current = ""
@@ -105,42 +113,44 @@ class DesktopTinyAsrEngine(
         }
     }
 
-    private fun recordLoop() {
-        val format = AudioFormat(SAMPLE_RATE.toFloat(), 16, 1, true, false)
-        val info = DataLine.Info(TargetDataLine::class.java, format)
-        if (!AudioSystem.isLineSupported(info)) {
-            throw IllegalStateException("找不到可用的麥克風輸入（16 kHz mono）")
-        }
-        val line = AudioSystem.getLine(info) as TargetDataLine
-        val buffer = ByteArray(CHUNK_SAMPLES * 2)
+    private suspend fun recordLoop() {
+        val minBuffer = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        val recorder = AudioRecord.Builder()
+            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build()
+            )
+            .setBufferSizeInBytes(maxOf(minBuffer, SAMPLE_RATE)) // 至少 0.5 秒
+            .build()
+        val shorts = ShortArray(CHUNK_SAMPLES)
         val floats = FloatArray(CHUNK_SAMPLES)
         try {
-            line.open(format)
-            line.start()
+            recorder.startRecording()
             while (recording) {
-                val read = line.read(buffer, 0, buffer.size)
+                val read = recorder.read(shorts, 0, shorts.size)
                 if (read <= 0) continue
-                val samples = read / 2
-                for (i in 0 until samples) {
-                    val value = (buffer[i * 2].toInt() and 0xFF) or (buffer[i * 2 + 1].toInt() shl 8)
-                    floats[i] = value / 32768f
-                }
-                events.apply(
-                    TinyAsrNative.nativeSessionPush(
-                        session, if (samples == floats.size) floats else floats.copyOf(samples)
-                    )
+                for (i in 0 until read) floats[i] = shorts[i] / 32768f
+                val eventsJson = TinyAsrNative.nativeSessionPush(
+                    session, if (read == floats.size) floats else floats.copyOf(read)
                 )
+                events.apply(eventsJson)
                 _state.value = AsrState.Listening(events.text)
             }
         } finally {
-            try { line.stop() } catch (e: Exception) { }
-            line.close()
+            try { recorder.stop() } catch (e: Exception) { }
+            recorder.release()
         }
     }
 
     private suspend fun ensureModelsLoaded() {
         if (models != 0L) return
-        val dir = File(dataDir, "tinyasr").apply { mkdirs() }
+        val dir = File(context.filesDir, "tinyasr").apply { mkdirs() }
         val asrFile = File(dir, "zh.tzf")
         val vadFile = File(dir, "silero_vad.onnx")
         if (!asrFile.exists() || !vadFile.exists()) {
@@ -153,9 +163,9 @@ class DesktopTinyAsrEngine(
         val err = arrayOf("")
         models = TinyAsrNative.nativeLoad(asrFile.absolutePath, vadFile.absolutePath, err)
         if (models == 0L) {
+            // 模型檔損壞/版本不合：刪掉，下次重新下載
             asrFile.delete(); vadFile.delete()
-            File(asrFile.path + ".sha256").delete(); File(vadFile.path + ".sha256").delete()
-            throw IllegalStateException("模型載入失敗：${err[0]}（已刪除，下次重新下載）")
+            throw IllegalStateException("模型載入失敗：${err[0]}")
         }
         TinyAsrNative.nativeSetThreads(models, 2)
     }
@@ -164,7 +174,7 @@ class DesktopTinyAsrEngine(
         val libVersion = TinyAsrNative.nativeVersion()
         val modelsJson = fetchText(TinyAsrModels.MODELS_JSON_URL)
         if (!asrFile.exists()) {
-            downloadGzip(TinyAsrModels.resolveModelUrl(modelsJson, TinyAsrModels.LANG, libVersion), asrFile, "下載 TinyASR 中文模型")
+            downloadGzip(TinyAsrModels.resolveModelUrl(modelsJson, LANG, libVersion), asrFile, "下載 TinyASR 中文模型")
         }
         if (!vadFile.exists()) {
             downloadGzip(TinyAsrModels.resolveModelUrl(modelsJson, "silero-vad", libVersion), vadFile, "下載語音活動偵測模型")
@@ -186,6 +196,7 @@ class DesktopTinyAsrEngine(
         val tmp = File(target.parentFile, target.name + ".tmp")
         var downloaded = 0L
         var lastPercent = -1
+        // 邊下載邊解壓，同時以壓縮檔位元組數回報進度給 UI 進度條
         val counting = object : java.io.FilterInputStream(conn.inputStream) {
             override fun read(b: ByteArray, off: Int, len: Int): Int {
                 val n = super.read(b, off, len)
@@ -212,16 +223,15 @@ class DesktopTinyAsrEngine(
             tmp.copyTo(target, overwrite = true)
             tmp.delete()
         }
-        // 記錄解壓後檔案的 SHA256，之後每次載入比對（TOFU）
+        // 記錄解壓後檔案的 SHA256，之後每次載入比對（models.json 無 hash，屬 TOFU）
         File(target.path + ".sha256").writeText(sha256Hex(target))
     }
 
     private fun verifySha256(file: File) {
         val sidecar = File(file.path + ".sha256")
-        if (!sidecar.exists()) return // 舊下載沒有 sidecar，下次下載才記錄
+        if (!sidecar.exists()) return
         val expected = sidecar.readText().trim()
-        val actual = sha256Hex(file)
-        if (!expected.equals(actual, ignoreCase = true)) {
+        if (!expected.equals(sha256Hex(file), ignoreCase = true)) {
             file.delete(); sidecar.delete()
             throw IllegalStateException("模型檔 SHA256 不符（${file.name}），已刪除，請再按一次重新下載")
         }
@@ -241,7 +251,8 @@ class DesktopTinyAsrEngine(
     }
 
     private companion object {
+        const val LANG = "zh-Hant"
         const val SAMPLE_RATE = 16_000
-        const val CHUNK_SAMPLES = 1_600
+        const val CHUNK_SAMPLES = 1_600 // 100 ms
     }
 }

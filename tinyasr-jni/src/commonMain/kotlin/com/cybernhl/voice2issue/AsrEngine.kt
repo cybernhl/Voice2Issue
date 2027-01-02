@@ -37,7 +37,7 @@ class SimulatedTinyAsrEngine(
     private val _state = MutableStateFlow<AsrState>(AsrState.Idle)
     override val state: StateFlow<AsrState> = _state
 
-    private var contextVocab: List<String> = CONTEXT_VOCAB
+    private var contextVocab: List<String> = emptyList() // 由呼叫端 setContextVocab 注入，模組不綁業務詞彙
     private var listeningJob: Job? = null
 
     override fun setContextVocab(vocab: List<String>) {

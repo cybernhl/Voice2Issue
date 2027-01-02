@@ -30,9 +30,9 @@ jobs:
           export CC_aarch64_linux_android=$TB/aarch64-linux-android26-clang
           export AR_aarch64_linux_android=$TB/llvm-ar
           cargo build --release --features c-api --target aarch64-linux-android --manifest-path /tmp/tinyasr/Cargo.toml
-          mkdir -p common/src/androidMain/cpp/prebuilt/arm64-v8a common/src/androidMain/cpp/include
-          cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a common/src/androidMain/cpp/prebuilt/arm64-v8a/
-          cp /tmp/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
+          mkdir -p tinyasr-jni/src/androidMain/cpp/prebuilt/arm64-v8a tinyasr-jni/src/androidMain/cpp/include
+          cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a tinyasr-jni/src/androidMain/cpp/prebuilt/arm64-v8a/
+          cp /tmp/tinyasr/include/tinyasr.h tinyasr-jni/src/androidMain/cpp/include/
       - name: Gradle 9.4.1 (wrapper jar not in repo)
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -40,7 +40,7 @@ jobs:
       - name: Unit tests (common, JVM)
         run: |
           set -o pipefail
-          gradle :common:jvmTest --stacktrace 2>&1 | tee gradle-test.log || {
+          gradle :tinyasr-jni:jvmTest :common:jvmTest --stacktrace 2>&1 | tee gradle-test.log || {
             echo "::group::failure excerpt"
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-test.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             echo "::endgroup::"
@@ -84,11 +84,11 @@ jobs:
           git clone --depth 1 https://github.com/dkaraush/tinyasr /tmp/tinyasr
           git -C /tmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
           cargo build --release --features c-api --manifest-path /tmp/tinyasr/Cargo.toml
-          mkdir -p native common/src/androidMain/cpp/include
-          cp /tmp/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
+          mkdir -p native tinyasr-jni/src/androidMain/cpp/include
+          cp /tmp/tinyasr/include/tinyasr.h tinyasr-jni/src/androidMain/cpp/include/
           g++ -O2 -fPIC -shared -std=c++17 \
             -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
-            common/src/androidMain/cpp/tinyasr_jni.cpp \
+            tinyasr-jni/src/androidMain/cpp/tinyasr_jni.cpp \
             /tmp/tinyasr/target/release/libtinyasr.a \
             -o native/libtinyasr_jni.so -lm -ldl -lpthread
           nm -D native/libtinyasr_jni.so | grep Java_com_cybernhl_voice2issue_TinyAsrNative
@@ -99,7 +99,7 @@ jobs:
       - name: Compile desktop + common tests
         run: |
           set -o pipefail
-          gradle :common:jvmTest :desktopApp:compileKotlin --stacktrace 2>&1 | tee gradle-desktop.log || {
+          gradle :tinyasr-jni:jvmTest :common:jvmTest :desktopApp:compileKotlin --stacktrace 2>&1 | tee gradle-desktop.log || {
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-desktop.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
@@ -143,9 +143,9 @@ jobs:
           git clone --depth 1 https://github.com/dkaraush/tinyasr $env:TEMP/tinyasr 2>&1 | Tee-Object win.log
           cargo build --release --features c-api --target x86_64-pc-windows-msvc --manifest-path $env:TEMP/tinyasr/Cargo.toml 2>&1 | Tee-Object -Append win.log
           if ($LASTEXITCODE -ne 0) { Get-Content win.log | Select-String -Pattern 'error|LNK|fatal|unresolved|not found|No such' | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
-          New-Item -ItemType Directory -Force native, common/src/androidMain/cpp/include | Out-Null
-          Copy-Item $env:TEMP/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
-          cl /nologo /O2 /EHsc /std:c++17 /LD "/I$env:JAVA_HOME/include" "/I$env:JAVA_HOME/include/win32" common/src/androidMain/cpp/tinyasr_jni.cpp "$env:TEMP/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib" /Fe:native/tinyasr_jni.dll /link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib Synchronization.lib 2>&1 | Tee-Object -Append win.log
+          New-Item -ItemType Directory -Force native, tinyasr-jni/src/androidMain/cpp/include | Out-Null
+          Copy-Item $env:TEMP/tinyasr/include/tinyasr.h tinyasr-jni/src/androidMain/cpp/include/
+          cl /nologo /O2 /EHsc /std:c++17 /LD "/I$env:JAVA_HOME/include" "/I$env:JAVA_HOME/include/win32" tinyasr-jni/src/androidMain/cpp/tinyasr_jni.cpp "$env:TEMP/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib" /Fe:native/tinyasr_jni.dll /link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib Synchronization.lib 2>&1 | Tee-Object -Append win.log
           if ($LASTEXITCODE -ne 0) { Get-Content win.log | Select-String -Pattern 'error|LNK|fatal|unresolved|not found|No such' | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
           Get-ChildItem native
       - name: Gradle 9.4.1
@@ -186,11 +186,11 @@ jobs:
           git clone --depth 1 https://github.com/dkaraush/tinyasr /tmp/tinyasr
           git -C /tmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
           cargo build --release --features c-api --manifest-path /tmp/tinyasr/Cargo.toml
-          mkdir -p native common/src/androidMain/cpp/include
-          cp /tmp/tinyasr/include/tinyasr.h common/src/androidMain/cpp/include/
+          mkdir -p native tinyasr-jni/src/androidMain/cpp/include
+          cp /tmp/tinyasr/include/tinyasr.h tinyasr-jni/src/androidMain/cpp/include/
           clang++ -O2 -fPIC -dynamiclib -std=c++17 \
             -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" \
-            common/src/androidMain/cpp/tinyasr_jni.cpp \
+            tinyasr-jni/src/androidMain/cpp/tinyasr_jni.cpp \
             /tmp/tinyasr/target/release/libtinyasr.a \
             -o native/libtinyasr_jni.dylib
           nm -gU native/libtinyasr_jni.dylib | grep Java_com_cybernhl_voice2issue_TinyAsrNative
@@ -232,7 +232,7 @@ jobs:
       - name: Compile common + shared for iOS arm64
         run: |
           set -o pipefail
-          gradle :common:compileKotlinIosArm64 :shared:compileKotlinIosArm64 --stacktrace 2>&1 | tee gradle-ios.log || {
+          gradle :tinyasr-jni:compileKotlinIosArm64 :common:compileKotlinIosArm64 :shared:compileKotlinIosArm64 --stacktrace 2>&1 | tee gradle-ios.log || {
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-ios.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }

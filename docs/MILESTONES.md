@@ -48,3 +48,15 @@
 - 顯示 QR：Android/Desktop 用 zxing core 產生；iOS 先不顯示。匯入目前貼上字串；
   相機掃描（ML Kit/CameraX）待做，避免先引入重依賴。
 - nonce 目前只記錄、未做防重放驗證（原型限制）。
+
+## tinyasr-jni 獨立 repo / JitPack 預備（2027-01-02）
+
+- 已抽成 `:tinyasr-jni` module（KMP android+jvm+ios）：JNI cpp、Kotlin native 宣告、
+  AsrEngine/AsrState、事件/模型解析、各平台引擎；不含 GitHub/佇列/UI 業務邏輯，
+  詞彙偏置由呼叫端注入。`:common` 單向依賴它。
+- maven-publish 已設定，座標 `com.github.cybernhl:tinyasr-jni:0.1.0`；`tinyasr-jni/jitpack.yml`
+  與模組 README（座標/用法/平台矩陣）就緒。
+- 待使用者：建立獨立 repo（建議名 `tinyasr-jni`）、給 deploy key、JitPack 授權/首次建置。
+  注意 JitPack 是 Linux 環境，Android AAR 需 SDK/NDK＋Rust staticlib 預建，jitpack.yml 已註明限制。
+- 切換步驟：獨立 repo push 本 module 內容並打 tag → JitPack 建置成功 → Voice2Issue
+  settings 移除 :tinyasr-jni、:common 改依賴 JitPack 座標＋jitpack maven repo → CI 綠後刪除本地 module。
