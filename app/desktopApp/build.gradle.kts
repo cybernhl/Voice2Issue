@@ -37,6 +37,11 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Voice2Issue"
             packageVersion = "0.2.0"
+            // jpackage on macOS rejects versions < 1.0
+            macOS {
+                packageVersion = "1.0.0"
+                bundleID = "com.cybernhl.voice2issue"
+            }
         }
     }
 }
