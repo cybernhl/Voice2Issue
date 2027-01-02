@@ -77,10 +77,12 @@
   已修正 jitpack.yml（submodule init、Rust+NDK 建 staticlib、非 stub 斷言；
   注意 set -u 會漏進 JitPack buildit.sh 造成 AFTER_INSTALL_CMD unbound，勿用）。
   0.1.1 tag 已打（使用者批准），但 JitPack 把該 tag 建置快取為 Error；
-  修正後以 commit `62ac00cf0afe9b9d827191da5f3a4298b01a393e` 建置驗證成功
+  修正後以 commit `0.0.a` 建置驗證成功
   （AAR 內 libtinyasr_jni.so 2,167,936 bytes、無 stub 字串）。
-  Voice2Issue 暫依賴該 commit hash 座標；待使用者在 jitpack.io rebuild 0.1.1
-  或批准新 tag（如 0.1.2）後切回版本座標。Desktop native CI 改 checkout
+  之後依使用者指示改測試版本 scheme（0.0.a / 0.0.b / … / 0.a.a …），
+  刪除 0.1.0/0.1.1 tag，tinyasr-kmp 打 0.0.a，JitPack 建置 ok、
+  AAR .so 2,167,936 bytes 非 stub；Voice2Issue 依賴 0.0.a
+  （KMP root artifact group 為 com.github.cybernhl.tinyasr-kmp）。Desktop native CI 改 checkout
   tinyasr-kmp 釘版 commit 到 libs/tinyasr-kmp（僅供 native 建置，非 submodule）。
 - Desktop artifact 單層打包：upload-artifact 直接上傳 dist/**，
   解開即 Voice2Issue/{exe,app,runtime,native}（macOS 為 Voice2Issue.app），

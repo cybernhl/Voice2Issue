@@ -106,7 +106,7 @@ apply(from = "gradle/include_utils.gradle.kts")
 val includeExternalProject = extra["includeExternalProject"] as (String, String) -> Unit
 
 rootProject.name = "Voice2Issue"
-// tinyasr-kmp 為獨立 repo，經 JitPack 依賴 com.github.cybernhl:tinyasr-kmp:62ac00cf0afe9b9d827191da5f3a4298b01a393e
+// tinyasr-kmp 為獨立 repo，經 JitPack 依賴 com.github.cybernhl.tinyasr-kmp:tinyasr-kmp:0.0.a
 include(":shared")//UI only (Compose), depends on :common
 include(":androidApp")
 project(":androidApp").projectDir = File("./app/androidApp")
