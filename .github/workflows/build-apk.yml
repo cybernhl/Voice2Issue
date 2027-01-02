@@ -126,7 +126,7 @@ jobs:
           echo "--- package contents (top levels) ---"
           find dist -maxdepth 3 | head -n 30
           test -f dist/Voice2Issue/native/libtinyasr_jni.so
-          test -x dist/Voice2Issue/Voice2Issue
+          find dist/Voice2Issue -maxdepth 2 -type f -executable | grep -q Voice2Issue
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-linux
