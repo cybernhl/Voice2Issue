@@ -70,3 +70,26 @@
   Voice2Issue 移除 :common，:shared 依賴座標 `com.github.cybernhl:tinyasr-kmp:0.1.0`，
   JitPack 首次建置前以 `libs/tinyasr-kmp` submodule + composite build 過渡（座標不變，
   JitPack 可取後移除 submodule/includeBuild）。JitPack 首次建置可能需在 jitpack.io 觸發/授權。
+
+## 2027-01-03：JitPack 切換、單層打包、Rust Desktop
+
+- tinyasr-kmp JitPack 0.1.0 的 AAR 是 stub（jitpack.yml 未建 Rust staticlib）；
+  已修正 jitpack.yml（submodule init、Rust+NDK 建 staticlib、非 stub 斷言；
+  注意 set -u 會漏進 JitPack buildit.sh 造成 AFTER_INSTALL_CMD unbound，勿用）。
+  0.1.1 tag 已打（使用者批准），但 JitPack 把該 tag 建置快取為 Error；
+  修正後以 commit `62ac00cf0afe9b9d827191da5f3a4298b01a393e` 建置驗證成功
+  （AAR 內 libtinyasr_jni.so 2,167,936 bytes、無 stub 字串）。
+  Voice2Issue 暫依賴該 commit hash 座標；待使用者在 jitpack.io rebuild 0.1.1
+  或批准新 tag（如 0.1.2）後切回版本座標。Desktop native CI 改 checkout
+  tinyasr-kmp 釘版 commit 到 libs/tinyasr-kmp（僅供 native 建置，非 submodule）。
+- Desktop artifact 單層打包：upload-artifact 直接上傳 dist/**，
+  解開即 Voice2Issue/{exe,app,runtime,native}（macOS 為 Voice2Issue.app），
+  不再 zip 包 zip / tar.gz。
+- **Rust Desktop（純 Rust UI）**：根目錄 Cargo workspace（members: app, shared），
+  與 Gradle 雙建置並存於同 app/、shared/ 目錄（參考 OmniRustAdbCommander 結構）。
+  app/src/main.rs 為 eframe 入口，shared crate 為 egui UI＋邏輯：
+  TinyASR 直接依賴上游 crate 釘 commit 82df8aaa、cpal 麥克風 16kHz、
+  模型下載進度、詞彙偏置、校正、reqwest 送 GitHub issue、
+  ~/.voice2issue/ token（AES-GCM，同 Kotlin Desktop 格式）與離線佇列、
+  QR 貼上匯入。CI rust-desktop job 三平台 cargo build。
+  驗證等級以 CI compile 為準；runtime（真麥克風聽寫）待實機驗證。

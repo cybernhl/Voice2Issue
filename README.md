@@ -55,3 +55,10 @@ python3 -m unittest -v
 python3 voice_task_poc.py            # dry-run mock，不連網
 GITHUB_TOKEN=... python3 voice_task_poc.py --send "任務內容"   # 真實開 issue
 ```
+
+## Rust Desktop（雙建置）
+
+同一個 `app/`、`shared/` 目錄雙建置系統並存：Kotlin 走 Gradle，Rust 走 Cargo
+（根目錄 `Cargo.toml` workspace，members: `app`, `shared`）。
+`cargo run --release -p voice2issue` 啟動純 Rust 版（egui UI、TinyASR crate 直連、
+cpal 收音）；設定/佇列與 Kotlin Desktop 共用 `~/.voice2issue/`。

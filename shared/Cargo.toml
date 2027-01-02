@@ -1,0 +1,19 @@
+[package]
+name = "shared"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.29"
+# TinyASR 直接依賴上游 crate，釘 commit（與 tinyasr-kmp submodule 同版）
+tinyasr = { git = "https://github.com/dkaraush/tinyasr.git", rev = "82df8aaa266baacd80f54f80459028dd24e55b31" }
+cpal = "0.15"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+base64 = "0.22"
+aes-gcm = "0.10"
+rand = "0.8"
+flate2 = "1"
+sha2 = "0.10"

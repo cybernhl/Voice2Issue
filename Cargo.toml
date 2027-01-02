@@ -1,0 +1,8 @@
+# Rust workspace：與 Gradle 雙建置並存（同 app/、shared/ 目錄）
+# Kotlin 走 Gradle（settings.gradle.kts），Rust 走 Cargo（本檔）。
+[workspace]
+members = ["app", "shared"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
