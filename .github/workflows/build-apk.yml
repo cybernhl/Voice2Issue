@@ -113,14 +113,15 @@ jobs:
           APP=$(find app/desktopApp/build/compose/binaries -maxdepth 4 -type d -name Voice2Issue | head -1)
           echo "APP=$APP"; ls "$APP"
           mkdir -p "$APP/native" && cp native/libtinyasr_jni.so "$APP/native/"
+          cp tinyasr-commit.txt "$APP/"
           tar -czf Voice2Issue-desktop-linux.tar.gz -C "$(dirname "$APP")" Voice2Issue
+          echo "--- package contents (top levels) ---"
+          tar -tzf Voice2Issue-desktop-linux.tar.gz | awk -F/ 'NF<=3' | head -n 30
+          tar -tzf Voice2Issue-desktop-linux.tar.gz | grep -x 'Voice2Issue/native/libtinyasr_jni.so'
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-linux
-          path: |
-            Voice2Issue-desktop-linux.tar.gz
-            native/libtinyasr_jni.so
-            tinyasr-commit.txt
+          path: Voice2Issue-desktop-linux.tar.gz
 
   desktop-windows:
     runs-on: windows-latest
@@ -163,13 +164,27 @@ jobs:
           APP=$(find app/desktopApp/build/compose/binaries -maxdepth 4 -type d -name Voice2Issue | head -1)
           echo "APP=$APP"; ls "$APP"
           mkdir -p "$APP/native" && cp native/tinyasr_jni.dll "$APP/native/"
-          echo "APP_DIR=$APP" >> "$GITHUB_ENV"
+          git -C libs/tinyasr-kmp/tinyasr rev-parse HEAD > "$APP/tinyasr-commit.txt"
+          # Stage a clean distributable at workspace root so the artifact is
+          # Voice2Issue/{Voice2Issue.exe,app/,runtime/,native/tinyasr_jni.dll}
+          # instead of the nested build/ path upload-artifact would preserve.
+          rm -rf dist && mkdir dist && cp -r "$APP" dist/Voice2Issue
+          ls dist/Voice2Issue dist/Voice2Issue/native
+      - name: Zip distributable
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/Voice2Issue -DestinationPath Voice2Issue-desktop-windows.zip -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead("$PWD/Voice2Issue-desktop-windows.zip")
+          Write-Host "--- package contents (top levels) ---"
+          $zip.Entries | ForEach-Object { $_.FullName } | Where-Object { ($_ -split '/').Count -le 3 } | Select-Object -First 30
+          if (-not ($zip.Entries.FullName -contains 'Voice2Issue/native/tinyasr_jni.dll')) { Write-Host "::error::dll missing from package"; exit 1 }
+          if (-not ($zip.Entries.FullName -contains 'Voice2Issue/Voice2Issue.exe')) { Write-Host "::error::exe missing from package"; exit 1 }
+          $zip.Dispose()
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-windows
-          path: |
-            ${{ env.APP_DIR }}
-            native/tinyasr_jni.dll
+          path: Voice2Issue-desktop-windows.zip
 
   desktop-macos:
     runs-on: macos-latest
@@ -208,14 +223,15 @@ jobs:
           APP=$(find app/desktopApp/build/compose/binaries -maxdepth 5 -type d -name "Voice2Issue.app" | head -1)
           echo "APP=$APP"; ls "$APP/Contents"
           mkdir -p "$APP/Contents/native" && cp native/libtinyasr_jni.dylib "$APP/Contents/native/"
+          cp tinyasr-commit.txt "$APP/Contents/"
           ditto -c -k --keepParent "$APP" Voice2Issue-desktop-macos.zip
+          echo "--- package contents (top levels) ---"
+          unzip -l Voice2Issue-desktop-macos.zip | awk '{print $4}' | awk -F/ 'NF<=4' | head -n 30
+          unzip -l Voice2Issue-desktop-macos.zip | grep -q 'Voice2Issue.app/Contents/native/libtinyasr_jni.dylib'
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-macos
-          path: |
-            Voice2Issue-desktop-macos.zip
-            native/libtinyasr_jni.dylib
-            tinyasr-commit.txt
+          path: Voice2Issue-desktop-macos.zip
 
   ios-compile:
     runs-on: macos-latest
