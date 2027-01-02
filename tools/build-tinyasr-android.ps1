@@ -1,5 +1,5 @@
 # Build TinyASR staticlib (aarch64) and place it where CMake expects it.
-# Source: ref/tinyasr (local clone, not in git) or pass -SourceDir.
+# Source: libs/tinyasr-kmp/tinyasr (local clone, not in git) or pass -SourceDir.
 # Records the exact TinyASR commit in cpp/prebuilt/tinyasr-commit.txt (not in git).
 param(
     [string]$SourceDir = "$PSScriptRoot\..\libs\tinyasr-kmp\ref\tinyasr",

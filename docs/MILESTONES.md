@@ -55,11 +55,11 @@
   將來搬進新 repo `tinyasr-kmp` 以 JitPack 發佈，座標 `com.github.cybernhl:tinyasr-kmp:<tag>`
   （不用 tinyasr-jni 名，因為 iOS 不是 JNI）。`:shared` 是 UI library，共用 :common，
   之後也可抽成 library 分享；業務邏輯不塞回 UI。
-- TinyASR 上游以 **git submodule** 掛在 `ref/tinyasr`，釘 commit
+- TinyASR 上游以 **git submodule** 掛在 `libs/tinyasr-kmp/tinyasr`，釘 commit
   `82df8aaa266baacd80f54f80459028dd24e55b31`（官方 code repo dkaraush/tinyasr；
   TelegramMessenger/TinyASR 是 Hugging Face 模型庫）。不複製 header，CMake/CI/ps1
   直接指 submodule 的 include/ 與 Cargo.toml。
-- submodule 更新：`git submodule update --remote ref/tinyasr` 後檢查 diff、CI 綠才 commit
+- submodule 更新：`git submodule update --remote libs/tinyasr-kmp/tinyasr` 後檢查 diff、CI 綠才 commit
   新釘版；平常 clone 用 `git clone --recurse-submodules` 或 `git submodule update --init`。
 - maven-publish 已在 :common 設定；`common/jitpack.yml`＋`common/README.md` 就緒
   （JitPack Linux 環境建 Android AAR 需 SDK/NDK＋Rust staticlib，限制已註明；

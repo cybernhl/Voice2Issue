@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
 if (-not (Test-Path "$SourceDir\Cargo.toml")) {
-    throw "TinyASR source not found at $SourceDir (clone https://github.com/dkaraush/tinyasr to ref/tinyasr or pass -SourceDir)"
+    throw "TinyASR source not found at $SourceDir (clone https://github.com/dkaraush/tinyasr to libs/tinyasr-kmp/tinyasr or pass -SourceDir)"
 }
 
 Write-Host "1. Building TinyASR staticlib with cargo..."

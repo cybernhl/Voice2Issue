@@ -25,14 +25,14 @@ jobs:
           targets: aarch64-linux-android
       - name: Build TinyASR staticlib (latest, record commit)
         run: |
-          git -C libs/tinyasr-kmp/ref/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
+          git -C libs/tinyasr-kmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
           TB=$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TB/aarch64-linux-android26-clang
           export CC_aarch64_linux_android=$TB/aarch64-linux-android26-clang
           export AR_aarch64_linux_android=$TB/llvm-ar
-          cargo build --release --features c-api --target aarch64-linux-android --manifest-path libs/tinyasr-kmp/ref/tinyasr/Cargo.toml
+          cargo build --release --features c-api --target aarch64-linux-android --manifest-path libs/tinyasr-kmp/tinyasr/Cargo.toml
           mkdir -p libs/tinyasr-kmp/src/androidMain/cpp/prebuilt/arm64-v8a
-          cp libs/tinyasr-kmp/ref/tinyasr/target/aarch64-linux-android/release/libtinyasr.a libs/tinyasr-kmp/src/androidMain/cpp/prebuilt/arm64-v8a/
+          cp libs/tinyasr-kmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a libs/tinyasr-kmp/src/androidMain/cpp/prebuilt/arm64-v8a/
       - name: Gradle 9.4.1 (wrapper jar not in repo)
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -83,13 +83,13 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Build TinyASR staticlib (linux x86_64) + JNI .so
         run: |
-          git -C libs/tinyasr-kmp/ref/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
-          cargo build --release --features c-api --manifest-path libs/tinyasr-kmp/ref/tinyasr/Cargo.toml
+          git -C libs/tinyasr-kmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
+          cargo build --release --features c-api --manifest-path libs/tinyasr-kmp/tinyasr/Cargo.toml
           mkdir -p native
           g++ -O2 -fPIC -shared -std=c++17 \
-            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Ilibs/tinyasr-kmp/ref/tinyasr/include \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Ilibs/tinyasr-kmp/tinyasr/include \
             libs/tinyasr-kmp/src/androidMain/cpp/tinyasr_jni.cpp \
-            libs/tinyasr-kmp/ref/tinyasr/target/release/libtinyasr.a \
+            libs/tinyasr-kmp/tinyasr/target/release/libtinyasr.a \
             -o native/libtinyasr_jni.so -lm -ldl -lpthread
           nm -D native/libtinyasr_jni.so | grep Java_com_cybernhl_voice2issue_TinyAsrNative
       - name: Gradle 9.4.1
@@ -142,10 +142,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          cargo build --release --features c-api --target x86_64-pc-windows-msvc --manifest-path libs/tinyasr-kmp/ref/tinyasr/Cargo.toml 2>&1 | Tee-Object -Append win.log
+          cargo build --release --features c-api --target x86_64-pc-windows-msvc --manifest-path libs/tinyasr-kmp/tinyasr/Cargo.toml 2>&1 | Tee-Object -Append win.log
           if ($LASTEXITCODE -ne 0) { Get-Content win.log | Select-String -Pattern 'error|LNK|fatal|unresolved|not found|No such' | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
           New-Item -ItemType Directory -Force native | Out-Null
-          cl /nologo /O2 /EHsc /std:c++17 /LD "/I$env:JAVA_HOME/include" "/I$env:JAVA_HOME/include/win32" "/Ilibs/tinyasr-kmp/ref/tinyasr/include" libs/tinyasr-kmp/src/androidMain/cpp/tinyasr_jni.cpp "libs/tinyasr-kmp/ref/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib" /Fe:native/tinyasr_jni.dll /link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib Synchronization.lib 2>&1 | Tee-Object -Append win.log
+          cl /nologo /O2 /EHsc /std:c++17 /LD "/I$env:JAVA_HOME/include" "/I$env:JAVA_HOME/include/win32" "/Ilibs/tinyasr-kmp/tinyasr/include" libs/tinyasr-kmp/src/androidMain/cpp/tinyasr_jni.cpp "libs/tinyasr-kmp/tinyasr/target/x86_64-pc-windows-msvc/release/tinyasr.lib" /Fe:native/tinyasr_jni.dll /link ws2_32.lib bcrypt.lib ntdll.lib userenv.lib advapi32.lib Synchronization.lib 2>&1 | Tee-Object -Append win.log
           if ($LASTEXITCODE -ne 0) { Get-Content win.log | Select-String -Pattern 'error|LNK|fatal|unresolved|not found|No such' | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
           Get-ChildItem native
       - name: Gradle 9.4.1
@@ -185,13 +185,13 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Build TinyASR staticlib (macos) + JNI .dylib
         run: |
-          git -C libs/tinyasr-kmp/ref/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
-          cargo build --release --features c-api --manifest-path libs/tinyasr-kmp/ref/tinyasr/Cargo.toml
+          git -C libs/tinyasr-kmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
+          cargo build --release --features c-api --manifest-path libs/tinyasr-kmp/tinyasr/Cargo.toml
           mkdir -p native
           clang++ -O2 -fPIC -dynamiclib -std=c++17 \
-            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" -Ilibs/tinyasr-kmp/ref/tinyasr/include \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" -Ilibs/tinyasr-kmp/tinyasr/include \
             libs/tinyasr-kmp/src/androidMain/cpp/tinyasr_jni.cpp \
-            libs/tinyasr-kmp/ref/tinyasr/target/release/libtinyasr.a \
+            libs/tinyasr-kmp/tinyasr/target/release/libtinyasr.a \
             -o native/libtinyasr_jni.dylib
           nm -gU native/libtinyasr_jni.dylib | grep Java_com_cybernhl_voice2issue_TinyAsrNative
       - name: Gradle 9.4.1
