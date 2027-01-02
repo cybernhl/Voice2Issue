@@ -86,7 +86,7 @@ fn corrections_table() -> Vec<(regex::Regex, &'static str)> {
     let ci = |p: &str| regex::RegexBuilder::new(p).case_insensitive(true).build().unwrap();
     vec![
         (ci(r"Evento|Event\s*到|event\s*到"), "event-doorbell"),
-        (ci(r"Get\s*Action|Git\s*Action(?!s)"), "GitHub Actions"),
+        (ci(r"Get\s*Actions?|Git\s*Action\b"), "GitHub Actions"),
         (ci(r"SS\s*key|SH\s*key"), "SSH key"),
         (ci(r"Report\s*擁有人"), "repo 擁有人"),
         (ci(r"(新的|另外一個|另外的)\s*report"), "$1repo"),

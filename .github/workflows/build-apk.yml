@@ -28,7 +28,7 @@ jobs:
           set -o pipefail
           gradle :shared:compileKotlinJvm --stacktrace 2>&1 | tee gradle-test.log || {
             echo "::group::failure excerpt"
-            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-test.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-test.log | head -n 80 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             echo "::endgroup::"
             exit 1
           }
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -o pipefail
           gradle :androidApp:assembleDebug --stacktrace 2>&1 | tee gradle-apk.log || {
-            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-apk.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-apk.log | head -n 80 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
       - name: Verify native lib + checksum
@@ -81,6 +81,12 @@ jobs:
           ref: 0.0.a
           path: libs/tinyasr-kmp
           submodules: recursive
+      - name: Move tinyasr-kmp out of Cargo workspace
+        shell: bash
+        run: |
+          mkdir -p ../tinyasr-kmp-src && cp -r libs/tinyasr-kmp/. ../tinyasr-kmp-src/
+          rm -rf libs/tinyasr-kmp && mkdir -p libs && ln -s "$(cd ../tinyasr-kmp-src && pwd)" libs/tinyasr-kmp
+          ls libs/tinyasr-kmp/tinyasr/Cargo.toml
       - name: Rust host target
         uses: dtolnay/rust-toolchain@stable
       - name: Build TinyASR staticlib (linux x86_64) + JNI .so
@@ -102,14 +108,14 @@ jobs:
         run: |
           set -o pipefail
           gradle :shared:compileKotlinJvm :desktopApp:compileKotlin --stacktrace 2>&1 | tee gradle-desktop.log || {
-            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-desktop.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-desktop.log | head -n 80 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
       - name: Package distributable with native lib inside
         run: |
           set -o pipefail
           gradle :desktopApp:createDistributable --stacktrace 2>&1 | tee gradle-dist.log || {
-            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
           APP=$(find app/desktopApp/build/compose/binaries -maxdepth 4 -type d -name Voice2Issue | head -1)
@@ -141,6 +147,12 @@ jobs:
           ref: 0.0.a
           path: libs/tinyasr-kmp
           submodules: recursive
+      - name: Move tinyasr-kmp out of Cargo workspace
+        shell: bash
+        run: |
+          mkdir -p ../tinyasr-kmp-src && cp -r libs/tinyasr-kmp/. ../tinyasr-kmp-src/
+          rm -rf libs/tinyasr-kmp && mkdir -p libs && ln -s "$(cd ../tinyasr-kmp-src && pwd)" libs/tinyasr-kmp
+          ls libs/tinyasr-kmp/tinyasr/Cargo.toml
       - name: Rust MSVC target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -166,7 +178,7 @@ jobs:
         run: |
           set -o pipefail
           gradle :desktopApp:createDistributable --stacktrace 2>&1 | tee gradle-dist.log || {
-            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
           APP=$(find app/desktopApp/build/compose/binaries -maxdepth 4 -type d -name Voice2Issue | head -1)
@@ -204,6 +216,12 @@ jobs:
           ref: 0.0.a
           path: libs/tinyasr-kmp
           submodules: recursive
+      - name: Move tinyasr-kmp out of Cargo workspace
+        shell: bash
+        run: |
+          mkdir -p ../tinyasr-kmp-src && cp -r libs/tinyasr-kmp/. ../tinyasr-kmp-src/
+          rm -rf libs/tinyasr-kmp && mkdir -p libs && ln -s "$(cd ../tinyasr-kmp-src && pwd)" libs/tinyasr-kmp
+          ls libs/tinyasr-kmp/tinyasr/Cargo.toml
       - name: Rust host target
         uses: dtolnay/rust-toolchain@stable
       - name: Build TinyASR staticlib (macos) + JNI .dylib
@@ -225,7 +243,7 @@ jobs:
         run: |
           set -o pipefail
           gradle :desktopApp:createDistributable --stacktrace 2>&1 | tee gradle-dist.log || {
-            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not" -A 4 gradle-dist.log | head -n 60 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
           APP=$(find app/desktopApp/build/compose/binaries -maxdepth 5 -type d -name "Voice2Issue.app" | head -1)
@@ -257,7 +275,7 @@ jobs:
         run: |
           set -o pipefail
           gradle :shared:compileKotlinIosArm64 --stacktrace 2>&1 | tee gradle-ios.log || {
-            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-ios.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-ios.log | head -n 80 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
 
@@ -289,7 +307,7 @@ jobs:
         run: |
           set -o pipefail
           { cargo test -p shared --release && cargo build --release -p voice2issue; } 2>&1 | tee cargo.log || {
-            grep -E "^error" -A 6 cargo.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "^error" -A 6 cargo.log | head -n 80 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
             exit 1
           }
       - name: Stage single-layer package
