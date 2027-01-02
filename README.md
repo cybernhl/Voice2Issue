@@ -16,10 +16,13 @@ A cross-platform voice-to-text application that converts speech into text and se
 - [x] 模組化：`:common` 邏輯（無 Compose，含 ASR 介面/ViewModel/測試）、`:shared` Compose UI、
       `:androidApp` 入口、`:desktopApp` 入口；里程碑見 `docs/MILESTONES.md`
 - [x] UI 一個螢幕：模型下載進度在上方、逐字稿中間、大按鈕下方拇指區、意圖/指派/設定用 dialog
-- [x] Desktop 真 TinyASR 引擎（`:common` jvmMain，javax.sound 收音；CI Linux 編譯驗證，實機未驗）
+- [x] Desktop 真 TinyASR 引擎（`:common` jvmMain，javax.sound 收音；**Windows 實機聽寫已驗證**
+      2027-01-02 使用者截圖；本機建 dll：`tools/build-tinyasr-desktop.ps1`，需 ref/tinyasr＋Cargo＋g++，
+      產物放 `native/` 與 `~/.voice2issue/native/`；Linux/macOS 僅 CI 編譯驗證）
 - [~] iOS：ASR stub＋CI 編譯驗證，尚不可用
-- [x] GitHub Actions 建置 APK：`.github/workflows/build-apk.yml`
-      （Gradle 9.4.1 / AGP 9.2.1 / Kotlin 2.4.20 / Compose Multiplatform 1.11.1，JDK 17）
+- [x] GitHub Actions 建置：`.github/workflows/build-apk.yml` 四平台 job
+      （Android APK artifact `Voice2Issue-debug-apk` 含 libtinyasr_jni.so、desktop-linux/windows/macos
+      native＋打包產物、ios-compile）；Gradle 9.4.1、JDK 17
 - [x] TinyASR 聽寫接上：JNI bridge（`common/src/androidMain/cpp`）＋ AudioRecord 16kHz 串流、
       `zh-Hant` 模型與 Silero VAD 依 models.json 版本規則下載解壓快取、`set_context` 專有名詞偏置。
       staticlib 本機用 `tools/build-tinyasr-android.ps1` 建（來源 `ref/tinyasr`，不進 git），CI 自動建並記錄 commit SHA

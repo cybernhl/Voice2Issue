@@ -18,11 +18,16 @@
 - [x] **M3 Logic 抽出 `:common`**：邏輯與 ASR 介面離開 UI 模組，測試跟著邏輯走（`:common:jvmTest`）。
 - [x] **M4 ASR 平台實作歸位**：TinyASR 引擎、JNI/CMake、Keystore token、持久佇列移到 `:common` androidMain，
       androidApp 只剩入口與權限。desktop JVM 版 TinyASR 併入 M5。
-- [x] **M5 Desktop 真聽寫（編譯驗證）**：`:common` jvmMain 真 TinyASR 引擎（javax.sound 收音、模型下載進度、
-      SHA256 sidecar）、檔案版 token/佇列（~/.voice2issue，AES-GCM 非 OS keychain）；CI desktop-linux 建 JNI .so＋編譯。
-      Windows .dll CI 已建置成功（MSVC）；實機聽寫（Linux/Windows）尚未驗證。
-- [~] **M6 iOS**：ASR 先 stub（明確 Error，不假裝可用）；CI macos compileKotlinIosArm64 驗證共用程式可編。
-      iOS 入口與真 ASR（TinyASR staticlib 或 Speech framework）未做，iOS 尚不可用。
+- [x] **M5 Desktop 真聽寫**：`:common` jvmMain 真 TinyASR 引擎（javax.sound 收音、模型下載進度、
+      SHA256 sidecar）、檔案版 token/佇列（~/.voice2issue，AES-GCM 非 OS keychain）。
+      **Windows runtime 已由使用者實機驗證聽寫成功（2027-01-02 截圖證據）**：本機 Cargo+g++(MinGW)
+      建 tinyasr_jni.dll（5.95MB，`tools/build-tinyasr-desktop.ps1`，commit 9837f14）放 native/ 後
+      真聽寫出字、意圖/指派/送出 UI 正常。Linux/macOS runtime 尚未實機驗證（CI 編譯＋native 建置）。
+- [~] **M6 iOS**：SwiftUI 入口＋shared MainViewController（Compose）已接，ASR 維持 stub（明確 Error，
+      不假裝可用）；CI macos compileKotlinIosArm64 驗證共用程式可編。真 ASR 接法：Rust 建
+      aarch64-apple-ios staticlib → cinterop .def 宣告 C API → IosTinyAsrEngine 用 AVAudioEngine
+      16kHz 收音餵 session（比照 Desktop 引擎）；或改用 Speech framework（需權限與網路/離線模型評估）。
+      尚未實作與實機驗證，iOS 尚不可用。
 - [~] **M7 發佈**：版本 0.2.0；模型下載 SHA256 sidecar 校驗（models.json 無 hash，TOFU：下載時記錄、之後比對）。
       正式簽名 keystore 需 repo 擁有人本人產生/保管，未做；錯誤回報未做。
 
