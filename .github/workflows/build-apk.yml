@@ -9,8 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,21 +16,9 @@ jobs:
       - name: Android SDK / NDK / CMake
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1'
-      - name: Rust aarch64 target
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-      - name: Build TinyASR staticlib (latest, record commit)
-        run: |
-          git -C libs/tinyasr-kmp/tinyasr rev-parse HEAD | tee tinyasr-commit.txt
-          TB=$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TB/aarch64-linux-android26-clang
-          export CC_aarch64_linux_android=$TB/aarch64-linux-android26-clang
-          export AR_aarch64_linux_android=$TB/llvm-ar
-          cargo build --release --features c-api --target aarch64-linux-android --manifest-path libs/tinyasr-kmp/tinyasr/Cargo.toml
-          mkdir -p libs/tinyasr-kmp/src/androidMain/cpp/prebuilt/arm64-v8a
-          cp libs/tinyasr-kmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a libs/tinyasr-kmp/src/androidMain/cpp/prebuilt/arm64-v8a/
+          packages: 'platforms;android-36 build-tools;36.0.0'
+      - name: Record tinyasr-kmp version
+        run: echo 'tinyasr-kmp 62ac00cf0afe9b9d827191da5f3a4298b01a393e (JitPack; 0.1.1 tag build cached as Error on JitPack, pending rebuild/new tag) / TinyASR 82df8aaa266baacd80f54f80459028dd24e55b31' | tee tinyasr-commit.txt
       - name: Gradle 9.4.1 (wrapper jar not in repo)
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -58,6 +44,17 @@ jobs:
           APK=$(find app/androidApp/build/outputs/apk -name '*.apk' | head -1)
           echo "APK=$APK"
           unzip -l "$APK" | grep libtinyasr_jni.so
+          python3 - "$APK" <<'PYEOF2'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = [n for n in z.namelist() if n.endswith('libtinyasr_jni.so')]
+          assert names, 'libtinyasr_jni.so missing from APK'
+          data = z.read(names[0])
+          print(names[0], 'size=', len(data))
+          assert len(data) > 1000000, 'APK .so too small, likely stub'
+          assert b'libtinyasr.a not built' not in data, 'stub marker in APK .so'
+          print('APK native .so OK (non-stub)')
+          PYEOF2
           sha256sum "$APK" | tee apk.sha256
           cp "$APK" Voice2Issue-debug.apk
       - uses: actions/upload-artifact@v4
@@ -73,12 +70,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Checkout tinyasr-kmp (pinned commit) (desktop native source only)
+        uses: actions/checkout@v4
+        with:
+          repository: cybernhl/tinyasr-kmp
+          ref: 62ac00cf0afe9b9d827191da5f3a4298b01a393e
+          path: libs/tinyasr-kmp
+          submodules: recursive
       - name: Rust host target
         uses: dtolnay/rust-toolchain@stable
       - name: Build TinyASR staticlib (linux x86_64) + JNI .so
@@ -114,25 +116,31 @@ jobs:
           echo "APP=$APP"; ls "$APP"
           mkdir -p "$APP/native" && cp native/libtinyasr_jni.so "$APP/native/"
           cp tinyasr-commit.txt "$APP/"
-          tar -czf Voice2Issue-desktop-linux.tar.gz -C "$(dirname "$APP")" Voice2Issue
+          rm -rf dist && mkdir dist && cp -r "$APP" dist/Voice2Issue
           echo "--- package contents (top levels) ---"
-          tar -tzf Voice2Issue-desktop-linux.tar.gz | awk -F/ 'NF<=3' | head -n 30
-          tar -tzf Voice2Issue-desktop-linux.tar.gz | grep -x 'Voice2Issue/native/libtinyasr_jni.so'
+          find dist -maxdepth 3 | head -n 30
+          test -f dist/Voice2Issue/native/libtinyasr_jni.so
+          test -x dist/Voice2Issue/Voice2Issue
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-linux
-          path: Voice2Issue-desktop-linux.tar.gz
+          path: dist/**
 
   desktop-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Checkout tinyasr-kmp (pinned commit) (desktop native source only)
+        uses: actions/checkout@v4
+        with:
+          repository: cybernhl/tinyasr-kmp
+          ref: 62ac00cf0afe9b9d827191da5f3a4298b01a393e
+          path: libs/tinyasr-kmp
+          submodules: recursive
       - name: Rust MSVC target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -170,32 +178,32 @@ jobs:
           # instead of the nested build/ path upload-artifact would preserve.
           rm -rf dist && mkdir dist && cp -r "$APP" dist/Voice2Issue
           ls dist/Voice2Issue dist/Voice2Issue/native
-      - name: Zip distributable
-        shell: pwsh
+      - name: Assert package contents
+        shell: bash
         run: |
-          Compress-Archive -Path dist/Voice2Issue -DestinationPath Voice2Issue-desktop-windows.zip -Force
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zip = [System.IO.Compression.ZipFile]::OpenRead("$PWD/Voice2Issue-desktop-windows.zip")
-          Write-Host "--- package contents (top levels) ---"
-          $zip.Entries | ForEach-Object { $_.FullName } | Where-Object { ($_ -split '/').Count -le 3 } | Select-Object -First 30
-          if (-not ($zip.Entries.FullName -contains 'Voice2Issue/native/tinyasr_jni.dll')) { Write-Host "::error::dll missing from package"; exit 1 }
-          if (-not ($zip.Entries.FullName -contains 'Voice2Issue/Voice2Issue.exe')) { Write-Host "::error::exe missing from package"; exit 1 }
-          $zip.Dispose()
+          find dist -maxdepth 3 | head -n 30
+          test -f dist/Voice2Issue/Voice2Issue.exe
+          test -f dist/Voice2Issue/native/tinyasr_jni.dll
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-windows
-          path: Voice2Issue-desktop-windows.zip
+          path: dist/**
 
   desktop-macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Checkout tinyasr-kmp (pinned commit) (desktop native source only)
+        uses: actions/checkout@v4
+        with:
+          repository: cybernhl/tinyasr-kmp
+          ref: 62ac00cf0afe9b9d827191da5f3a4298b01a393e
+          path: libs/tinyasr-kmp
+          submodules: recursive
       - name: Rust host target
         uses: dtolnay/rust-toolchain@stable
       - name: Build TinyASR staticlib (macos) + JNI .dylib
@@ -224,21 +232,19 @@ jobs:
           echo "APP=$APP"; ls "$APP/Contents"
           mkdir -p "$APP/Contents/native" && cp native/libtinyasr_jni.dylib "$APP/Contents/native/"
           cp tinyasr-commit.txt "$APP/Contents/"
-          ditto -c -k --keepParent "$APP" Voice2Issue-desktop-macos.zip
+          rm -rf dist && mkdir dist && cp -R "$APP" dist/Voice2Issue.app
           echo "--- package contents (top levels) ---"
-          unzip -l Voice2Issue-desktop-macos.zip | awk '{print $4}' | awk -F/ 'NF<=4' | head -n 30
-          unzip -l Voice2Issue-desktop-macos.zip | grep -q 'Voice2Issue.app/Contents/native/libtinyasr_jni.dylib'
+          find dist -maxdepth 4 | head -n 30
+          test -f dist/Voice2Issue.app/Contents/native/libtinyasr_jni.dylib
       - uses: actions/upload-artifact@v4
         with:
           name: Voice2Issue-desktop-macos
-          path: Voice2Issue-desktop-macos.zip
+          path: dist/**
 
   ios-compile:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -254,3 +260,42 @@ jobs:
             grep -E "error:|FAILED|What went wrong|Could not|Unresolved|e: file" -A 4 gradle-ios.log | head -n 80 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
+
+  rust-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+            bin: voice2issue
+          - os: windows-latest
+            name: windows
+            bin: voice2issue.exe
+          - os: macos-latest
+            name: macos
+            bin: voice2issue
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux GUI/audio deps
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxi-dev libgl1-mesa-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cargo test (shared logic)
+        run: cargo test -p shared --release
+      - name: Cargo build Rust Desktop
+        run: cargo build --release -p voice2issue
+      - name: Stage single-layer package
+        shell: bash
+        run: |
+          rm -rf dist-rust && mkdir -p dist-rust/Voice2Issue-Rust
+          cp "target/release/${{ matrix.bin }}" dist-rust/Voice2Issue-Rust/
+          test -f "dist-rust/Voice2Issue-Rust/${{ matrix.bin }}"
+          find dist-rust -maxdepth 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Voice2Issue-rust-${{ matrix.name }}
+          path: dist-rust/**

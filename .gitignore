@@ -142,3 +142,8 @@ tinyasr-jni/src/androidMain/cpp/prebuilt/
 /native/
 *.tzf
 *.tzf.gz
+
+# CI checkout of tinyasr-kmp for desktop native build only
+/libs/
+/target/
+**/target/

@@ -106,14 +106,7 @@ apply(from = "gradle/include_utils.gradle.kts")
 val includeExternalProject = extra["includeExternalProject"] as (String, String) -> Unit
 
 rootProject.name = "Voice2Issue"
-// tinyasr-kmp 已搬到獨立 repo；JitPack 尚未可取前以 submodule + composite build 過渡，
-// 切換點：JitPack 建置成功後移除 includeBuild 與 libs/tinyasr-kmp submodule，
-// :shared 直接依賴 com.github.cybernhl:tinyasr-kmp:0.1.0（座標不變）。
-includeBuild("libs/tinyasr-kmp") {
-    dependencySubstitution {
-        substitute(module("com.github.cybernhl:tinyasr-kmp")).using(project(":"))
-    }
-}
+// tinyasr-kmp 為獨立 repo，經 JitPack 依賴 com.github.cybernhl:tinyasr-kmp:62ac00cf0afe9b9d827191da5f3a4298b01a393e
 include(":shared")//UI only (Compose), depends on :common
 include(":androidApp")
 project(":androidApp").projectDir = File("./app/androidApp")
